@@ -1,3 +1,14 @@
+## [0.8.3]
+
+- Release date: 2026-12-01
+- Update completion symbols for Macaulay2 1.26.11.
+- Embed `VectorGraphics.css` in HTML output containing VectorGraphics pictures
+  so that they render with the correct default fill and stroke instead of,
+  e.g., circles drawn as solid black discs.
+- Don't shift `ooo` and `oooo` when switching modes with `%mode`, and start
+  the line numbering at `i1` rather than `i0` when the mode is set in the
+  `M2JK_CONFIG` file.
+
 ## [0.8.2]
 
 - Release date: 2026-06-22
