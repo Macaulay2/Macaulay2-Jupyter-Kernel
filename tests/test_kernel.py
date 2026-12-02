@@ -30,6 +30,20 @@ class M2KernelTests(jkt.KernelTests):
         self.assertEqual(len(results), 1)
         return results[0]["content"]["data"]
 
+    def webapp_html_result(self, code):
+        self.execute_helper(code="%mode webapp")
+        return self.result(code)["text/html"]
+
+    def test_vector_graphics_css(self):
+        html = self.webapp_html_result(
+            'needsPackage "VectorGraphics"; Circle{[0,0],1}')
+        self.assertIn('<svg class="M2Svg"', html)
+        self.assertIn("<style>", html)
+        self.assertIn("svg.M2Svg {", html)
+
+    def test_no_css_without_vector_graphics(self):
+        self.assertNotIn("<style>", self.webapp_html_result("1 + 1"))
+
     def test_mode_magic_keeps_output_history(self):
         n = int(re.match(r"o(\d+)", self.result("11")["text/plain"]).group(1))
         self.result("22")
