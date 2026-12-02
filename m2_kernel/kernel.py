@@ -69,7 +69,10 @@ class M2Kernel(ProcessMetaKernel):
         self.execpath = "M2"
         self.mode = "webapp"
         init_file = f"{os.path.dirname(__file__)}/assets/m2-code/JupyterKernel.m2"
-        self.init_cmd = f'load \"{init_file}\"'
+        # also report where the packages are installed; see makeWrapper
+        self.init_cmd = (
+            f'load \"{init_file}\"; '
+            r'stdio << "\x1d" | prefixDirectory | currentLayout#"packages" | "\x1d"')
 
         config = configparser.ConfigParser()
         configpath = os.getenv("M2JK_CONFIG")
@@ -91,11 +94,17 @@ class M2Kernel(ProcessMetaKernel):
         self.register_magics(ModeMagic)
 
     def makeWrapper(self):
-        return REPLWrapper(
+        wrapper = REPLWrapper(
             f"{self.execpath} --no-readline -e '{self.init_cmd}'",
             r"i+\d+ :\s*$",
             None,
             continuation_prompt_regex=r"\.\.\. : $")
+        # the startup output before the first prompt includes the packages
+        # directory, written by init_cmd
+        m = re.search(r"\x1d([^\x1d]*)\x1d", wrapper.child.before)
+        self.packages_directory = m.group(1) if m else None
+        self._vector_graphics_css = None
+        return wrapper
 
     webapp_regex = re.compile(
         r"""
@@ -112,6 +121,28 @@ class M2Kernel(ProcessMetaKernel):
         """,
         re.DOTALL | re.VERBOSE
     )
+
+    @property
+    def vector_graphics_css(self):
+        "Contents of VectorGraphics.css from the M2 installation, read on first use."
+        if self._vector_graphics_css is None:
+            self._vector_graphics_css = ""
+            if self.packages_directory:
+                try:
+                    with open(os.path.join(self.packages_directory,
+                                           "VectorGraphics",
+                                           "VectorGraphics.css")) as f:
+                        self._vector_graphics_css = f.read()
+                except OSError:
+                    pass
+        return self._vector_graphics_css
+
+    def _add_vector_graphics_css(self, html):
+        """VectorGraphics pictures rely on VectorGraphics.css for their default
+        fill and stroke, so embed it in any output that contains one."""
+        if 'class="M2Svg' in html and self.vector_graphics_css:
+            return f"<style>\n{self.vector_graphics_css}</style>\n{html}"
+        return html
 
     def _send_display_data(self, html, text):
         self.send_response(self.iopub_socket, 'display_data', {
@@ -170,6 +201,10 @@ class M2Kernel(ProcessMetaKernel):
             (i for i in range(len(regions) - 1, -1, -1)
              if regions[i]['kind'] == 'prompted'),
             None)
+
+        for r in regions:
+            if r['kind'] != 'gap':
+                r['html'] = self._add_vector_graphics_css(r['html'])
 
         result = None
         for i, r in enumerate(regions):
