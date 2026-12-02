@@ -78,9 +78,12 @@ Thing#{Jupyter, print} = x -> (
     else << net x << endl;
     )
 
+JupyterHidden = new Type of BasicList
+JupyterHidden.AfterEval = x -> (lineNumber -= 1;)
+
 changeJupyterMode = mode -> (
     jupyterMode = mode;
-    lineNumber -= 1;)
+    new JupyterHidden)
 
 topLevelMode = Jupyter
 
