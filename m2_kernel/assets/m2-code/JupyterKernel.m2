@@ -87,31 +87,6 @@ changeJupyterMode = mode -> (
 
 topLevelMode = Jupyter
 
--- override some hypertext methods for syntax highlighting w/ highlight.js
-replaceClass = method()
-replaceClass(String, Thing) := (cls, x) -> x
-replaceClass(String, Option) := (cls, o) -> o#0 => cls
-replaceClass(String, Hypertext) := (cls, x) -> apply(x, replaceClass_cls)
-
-replaceHypertext = (T, cls) -> (
-    oldhypertext := lookup(hypertext, T);
-    hypertext T := replaceClass_cls @@ oldhypertext)
-
-replaceHypertext(Dictionary, "hljs-type")
-replaceHypertext(Type, "hljs-type")
-replaceHypertext(Command, "hljs-built_in")
-replaceHypertext(Function, "hljs-built_in")
-replaceHypertext(FunctionBody, "hljs-built_in")
-replaceHypertext(Boolean, "hljs-literal")
-replaceHypertext(File, "hljs-literal")
-replaceHypertext(IndeterminateNumber, "hljs-literal")
-replaceHypertext(Manipulator, "hljs-literal")
-replaceHypertext(Nothing, "hljs-literal")
-replaceHypertext(Package, "hljs-literal")
-replaceHypertext(Net, "hljs-string")
-replaceHypertext(String, "hljs-string")
-replaceHypertext(Time, "hljs-comment")
-
 -- make links in help point to webpage
 oldHtmlFilename = lookup(htmlFilename, DocumentTag)
 htmlFilename DocumentTag := t -> (
