@@ -16,9 +16,10 @@ path = append(path, currentFileDirectory)
 
 jupyterMode = WebApp
 
-ZZ#{Jupyter, InputPrompt} = ZZ#{Standard, InputPrompt}
+jupyterPromptTag = "\x19"
+ZZ#{Jupyter, InputPrompt} = n -> ZZ#{Standard, InputPrompt} n | jupyterPromptTag
 -- should match continuation_prompt_regex passed to REPLWrapper
-ZZ#{Jupyter, InputContinuationPrompt} = x -> "... : "
+ZZ#{Jupyter, InputContinuationPrompt} = x -> "... : " | jupyterPromptTag
 
 getMethod = symb -> x -> (lookup({jupyterMode, symb}, class x) ?? identity) x
 Thing#{Jupyter, BeforePrint}  = getMethod BeforePrint
