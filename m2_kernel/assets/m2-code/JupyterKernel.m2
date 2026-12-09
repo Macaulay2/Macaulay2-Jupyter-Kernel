@@ -78,6 +78,10 @@ printAs = (mode, x) -> (
     )
 Thing#{Jupyter, print} = x -> printAs(jupyterMode, x)
 
+-- added to Core in M2 1.26.05
+if not Hypertext#?{TeXmacs, Print} then
+    Hypertext#{TeXmacs, Print} = x -> << "\2html:" << html x << "\5"
+
 JupyterHidden = new Type of BasicList
 JupyterHidden.AfterEval = x -> (lineNumber -= 1;)
 
