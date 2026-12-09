@@ -68,13 +68,15 @@ Thing#{Jupyter, AfterNoPrint} = x -> (
     (getMethod AfterNoPrint) x;
     emitTextAfter(AfterNoPrint, x);
     )
-Thing#{Jupyter, print} = x -> (
-    if (f := lookup({jupyterMode, print}, class x)) =!= null
+-- print x as it would be printed in the given mode
+printAs = (mode, x) -> (
+    if (f := lookup({mode, print}, class x)) =!= null
     then (
         f x;
         emitText net x)
     else << net x << endl;
     )
+Thing#{Jupyter, print} = x -> printAs(jupyterMode, x)
 
 JupyterHidden = new Type of BasicList
 JupyterHidden.AfterEval = x -> (lineNumber -= 1;)
@@ -136,6 +138,13 @@ showURL = url -> (
 show URL := url -> (
     x := showURL url#0;
     if instance(x, String) then (<< x << flush;) else print x)
+
+-- viewHelp is help, but rendered as HTML in standard mode too, rather than
+-- opening local files that the browser may not be able to reach
+viewHelp#0 String :=
+viewHelp#0 DocumentTag :=
+viewHelp#0 Thing := x -> (
+    if jupyterMode === Standard then printAs(WebApp, help x) else help x)
 
 beginDocumentation()
 

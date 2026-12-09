@@ -126,6 +126,14 @@ class M2Kernel(ProcessMetaKernel):
         re.DOTALL | re.VERBOSE
     )
 
+    standard_regex = re.compile(
+        r"""
+        \x11([^\x12]*)\x12\s*\x1f(.*?)\x16   # rich region and its text (viewHelp)
+        | \x17([^\x17]*)\x17                 # local file to send
+        """,
+        re.DOTALL | re.VERBOSE
+    )
+
     @property
     def vector_graphics_css(self):
         "Contents of VectorGraphics.css from the M2 installation, read on first use."
@@ -301,14 +309,8 @@ class M2Kernel(ProcessMetaKernel):
             if not output:
                 return None
             items = []
-            # with one capturing group, re.split alternates text and
-            # captures, so every other part is the path of a local file to send
-            parts = re.split(r'\x17([^\x17]*)\x17', output)
-            for j, part in enumerate(parts):
-                if j % 2:
-                    items.append(('file', part, None))
-                    continue
-                for block in re.split(r'(?=^o\d+\s+[=:])', part, flags=re.MULTILINE):
+            def add_text(text):
+                for block in re.split(r'(?=^o\d+\s+[=:])', text, flags=re.MULTILINE):
                     block = block.strip()
                     if not block:
                         continue
@@ -317,6 +319,17 @@ class M2Kernel(ProcessMetaKernel):
                         items.append(('prompted', block, m.group(1)))
                     else:
                         items.append(('gap', block, None))
+            # tagged regions are taken out first, since their text may
+            # contain lines that look like output prompts (e.g. examples)
+            pos = 0
+            for m in self.standard_regex.finditer(output):
+                add_text(output[pos:m.start()])
+                if m.group(3) is not None:
+                    items.append(('file', m.group(3), None))
+                else:
+                    items.append(('rich', (m.group(1), m.group(2)), None))
+                pos = m.end()
+            add_text(output[pos:])
             # Merge consecutive prompted items with the same prompt number
             merged = []
             for kind, content, prompt in items:
@@ -336,6 +349,9 @@ class M2Kernel(ProcessMetaKernel):
                     self.Write(content)
                 elif kind == 'file':
                     self._send_file(content)
+                elif kind == 'rich':
+                    html, text = content
+                    self._send_display_data(f"<p>{html}</p>\n", text + "\n\n")
                 elif kind == 'prompted':
                     if i == last_prompted_i:
                         result = M2Text(content)

@@ -57,6 +57,24 @@ class M2KernelTests(jkt.KernelTests):
         self.assertIn("<style>", data[0]["text/html"])
         self.assertNotIn("image/svg+xml", data[0])
 
+    def test_view_help(self):
+        # rendered as HTML in every mode, even though help isn't in standard
+        for mode in ["standard", "webapp", "texmacs"]:
+            # matrix(List) has examples, whose output looks like a prompt
+            for code, title in [('viewHelp "matrix(List)"', "create a matrix"),
+                                ("viewHelp", "Welcome to Macaulay2")]:
+                with self.subTest(mode=mode, code=code):
+                    self.execute_helper(code=f"%mode {mode}")
+                    _, output_msgs = self.execute_helper(code=code, timeout=60)
+                    data = [msg["content"]["data"] for msg in output_msgs
+                            if msg["msg_type"] in ("display_data",
+                                                   "execute_result")]
+                    self.assertEqual(len(data), 1)
+                    self.assertIn(title, data[0]["text/html"])
+                    self.assertIn(title, data[0]["text/plain"])
+        self.execute_helper(code="%mode standard")
+        self.assertNotIn("text/html", self.result('help "ideal"'))
+
     def test_no_css_without_vector_graphics(self):
         self.assertNotIn("<style>", self.webapp_html_result("1 + 1"))
 
