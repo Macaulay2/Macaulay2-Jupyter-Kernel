@@ -126,11 +126,10 @@ mimetypecmd = (
     then "!file --mime -b "
     else "false ")
 
-windowOpen = url -> print LITERAL("<script>window.open(\"" | url |"\")</script>")
+windowOpen = url -> LITERAL("<script>window.open(\"" | url |"\")</script>")
 
-show URL := url -> (
-    url = url#0;
-    if match("^http", first url) then windowOpen url
+showURL = url -> (
+    if match("^http", url) then windowOpen url
     else (
 	file := (
 	    if (m := regex("^file://(.*)", url)) =!= null
@@ -140,8 +139,10 @@ show URL := url -> (
 	makeDirectory "show_files";
 	copyFile(file, file = "show_files/" | baseFilename file);
 	mimetype := first lines get(mimetypecmd | file);
-	if match("^image", mimetype) then print IMG("src" => file)
+	if match("^image", mimetype) then IMG("src" => file)
 	else windowOpen("/files/" | file)))
+
+show URL := url -> print showURL url#0
 
 beginDocumentation()
 
@@ -166,4 +167,13 @@ debug Core
 assert Equation(
     toURL "share/doc/Macaulay2/Macaulay2Doc/html/index.html",
     "https://www.macaulay2.com/doc/Macaulay2/share/doc/Macaulay2/Macaulay2Doc/html/index.html")
+///
+
+TEST ///
+-- web URLs are opened in a new window
+debug JupyterKernel
+assert Equation(html showURL "https://www.macaulay2.com",
+    "<script>window.open(\"https://www.macaulay2.com\")</script>")
+-- missing files are an error
+assert(try showURL "/nonexistent/foo.png" then false else true)
 ///
