@@ -222,9 +222,10 @@ class M2Kernel(ProcessMetaKernel):
     def do_execute_direct(self, code, silent=False):
         # run parent do_execute_direct silently so we can modify the output
         output = super().do_execute_direct(code, True)
+        # M2 runs in a pty, which turns each "\n" into "\r\n"
+        output = repr(output).replace("\r\n", "\n") if output else ""
 
         if self.mode == "webapp":
-            output = repr(output)
             items = []
             pos = 0
             for m in self.webapp_regex.finditer(output):
@@ -244,7 +245,6 @@ class M2Kernel(ProcessMetaKernel):
             return self._emit_output(items)
 
         elif self.mode == "texmacs":
-            output = repr(output)
             items = []
             pos = 0
             for m in self.texmacs_regex.finditer(output):
@@ -262,7 +262,7 @@ class M2Kernel(ProcessMetaKernel):
             return self._emit_output(items)
 
         else:  # standard mode
-            output = repr(output).strip()
+            output = output.strip()
             if not output:
                 return None
             items = []
