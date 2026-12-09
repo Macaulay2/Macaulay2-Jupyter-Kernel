@@ -10,4 +10,4 @@ RUN apt-get install -y macaulay2
 USER ${NB_UID}
 RUN python3 -m pip install macaulay2-jupyter-kernel
 RUN python3 -m m2_kernel install --user
-COPY --chown=${NB_UID}:${NB_GID} test.ipynb demo.ipynb ./
+COPY --chown=${NB_UID}:${NB_GID} demo/test.ipynb demo/demo.ipynb ./
