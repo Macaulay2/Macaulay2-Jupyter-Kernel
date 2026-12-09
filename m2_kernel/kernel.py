@@ -98,9 +98,10 @@ class M2Kernel(ProcessMetaKernel):
     def makeWrapper(self):
         wrapper = REPLWrapper(
             f"{self.execpath} --no-readline -e '{self.init_cmd}'",
-            r"i+\d+ :\s*$",
+            # see the prompts in JupyterKernel.m2
+            r"i+\d+ : \x19",
             None,
-            continuation_prompt_regex=r"\.\.\. : $")
+            continuation_prompt_regex=r"\.\.\. : \x19")
         # the startup output before the first prompt includes the packages
         # directory, written by init_cmd
         m = re.search(r"\x1d([^\x1d]*)\x1d", wrapper.child.before)

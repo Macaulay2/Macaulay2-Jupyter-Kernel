@@ -75,6 +75,20 @@ class M2KernelTests(jkt.KernelTests):
         self.execute_helper(code="%mode standard")
         self.assertNotIn("text/html", self.result('help "ideal"'))
 
+    def test_output_like_prompt(self):
+        # output that pauses after something that looks like a prompt (e.g.
+        # an example in help) doesn't end the cell early
+        _, output_msgs = self.execute_helper(
+            code='<< "i1 : " << flush; sleep 1; << "done" << endl; 1 + 1',
+            timeout=60)
+        text = "".join(msg["content"]["text"] for msg in output_msgs
+                       if msg["msg_type"] == "stream")
+        self.assertIn("i1 : done", text)
+        results = [msg["content"]["data"]["text/plain"] for msg in output_msgs
+                   if msg["msg_type"] == "execute_result"]
+        self.assertEqual(len(results), 1)
+        self.assertRegex(results[0], r"^o\d+ = 2")
+
     def test_no_css_without_vector_graphics(self):
         self.assertNotIn("<style>", self.webapp_html_result("1 + 1"))
 
