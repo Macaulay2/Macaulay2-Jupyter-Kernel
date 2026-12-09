@@ -97,8 +97,17 @@ oldToURL = lookup(toURL, String)
 toURL String := url -> replace(
     "^(?:common/)?share/",
     "https://www.macaulay2.com/doc/Macaulay2/share/", oldToURL url)
-toURL FilePosition := p -> replace(
-    regexQuote prefixDirectory, "https://www.macaulay2.com/doc/Macaulay2/", p#0)
+packagesDirectory = realpath(prefixDirectory | currentLayout#"packages")
+toURL FilePosition := p -> (
+    if not match("^" | regexQuote packagesDirectory, p#0) then return p#0;
+    file := substring(#packagesDirectory, p#0);
+    -- in the source tree, Core is in m2/ and startup.m2 is generated
+    file = if match("^Core/", file)
+    then "m2/" | replace("^startup\\.m2$", "startup.m2.in", substring(5, file))
+    else "packages/" | file;
+    concatenate("https://github.com/Macaulay2/M2/blob/release-",
+	version#"VERSION", "/M2/Macaulay2/", file,
+	"#L", toString p#1, if #p >= 5 and p#3 != p#1 then ("-L", toString p#3)))
 
 -- redefine show to display things in Jupyter
 
@@ -129,3 +138,26 @@ show URL := url -> (
 	mimetype := first lines get(mimetypecmd | file);
 	if match("^image", mimetype) then print IMG("src" => file)
 	else windowOpen("/files/" | file)))
+
+TEST ///
+-- source files in the Macaulay2 distribution link to GitHub
+importFrom(Core, "toURL")
+url = "https://github.com/Macaulay2/M2/blob/release-" | version#"VERSION" |
+    "/M2/Macaulay2/"
+assert match("href=\"" | regexQuote url | "m2/matrix1\\.m2#L\\d+-L\\d+\"",
+    html locate(ideal, Matrix))
+assert match("^" | regexQuote url | "m2/startup\\.m2\\.in#L",
+    toURL locate lines)
+assert match("^" | regexQuote url | "packages/Saturation\\.m2#L",
+    toURL locate(saturate, Ideal))
+-- other source files are left alone
+assert Equation(toURL new FilePosition from ("/tmp/foo.m2", 1, 2), "/tmp/foo.m2")
+///
+
+TEST ///
+-- documentation links point to the website
+importFrom(Core, "toURL")
+assert Equation(
+    toURL "share/doc/Macaulay2/Macaulay2Doc/html/index.html",
+    "https://www.macaulay2.com/doc/Macaulay2/share/doc/Macaulay2/Macaulay2Doc/html/index.html")
+///
