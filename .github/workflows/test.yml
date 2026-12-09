@@ -19,5 +19,5 @@ jobs:
         run: python3 -m m2_kernel install --user
       - name: Test kernel
         run: |
-          pip install .[test]
+          pip install '.[test]'
           python3 -m unittest
