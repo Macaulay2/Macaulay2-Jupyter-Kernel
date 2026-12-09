@@ -1,3 +1,5 @@
+import base64
+import mimetypes
 import os
 import re
 import sys
@@ -111,6 +113,7 @@ class M2Kernel(ProcessMetaKernel):
         \x0e([^\x12]*)\x12([^\x11]*)\x11([^\x12]*)\x12 # rich: with prompt
         | \x11([^\x12]*)\x12                           # rich: without prompt
         | \x1f(.*?)\x16                                # native text region
+        | \x17([^\x17]*)\x17                           # local file to send
         """,
         re.DOTALL | re.VERBOSE
     )
@@ -118,6 +121,7 @@ class M2Kernel(ProcessMetaKernel):
         r"""
         \x02html:([^\x05]*)\x05   # rich html region
         | \x1f(.*?)\x16           # native text region
+        | \x17([^\x17]*)\x17      # local file to send
         """,
         re.DOTALL | re.VERBOSE
     )
@@ -151,6 +155,28 @@ class M2Kernel(ProcessMetaKernel):
             'transient': {}
         })
 
+    def _send_file(self, path):
+        """Send a local file shown with show URL as its own display_data, with
+        the file's contents if the frontend can render its type."""
+        data = {'text/plain': path}
+        mimetype, _ = mimetypes.guess_type(path)
+        try:
+            if mimetype == 'image/svg+xml':
+                with open(path) as f:
+                    data[mimetype] = f.read()
+            elif mimetype and (mimetype.startswith('image/')
+                               or mimetype == 'application/pdf'):
+                with open(path, 'rb') as f:
+                    data[mimetype] = base64.b64encode(f.read()).decode()
+        except OSError as e:
+            self.Error(f"can't show {path}: {e.strerror}")
+            return
+        self.send_response(self.iopub_socket, 'display_data', {
+            'data': data,
+            'metadata': {},
+            'transient': {}
+        })
+
     def _emit_output(self, items):
         """Pair tagged regions with their text regions; emit gaps as stream,
         side-effect rich output as display_data, and return the last return-value
@@ -161,6 +187,9 @@ class M2Kernel(ProcessMetaKernel):
             kind = items[i][0]
             if kind == 'gap':
                 regions.append({'kind': 'gap', 'text': items[i][1]})
+                i += 1
+            elif kind == 'file':
+                regions.append({'kind': 'file', 'path': items[i][1]})
                 i += 1
             elif kind in ('prompted', 'unprompted'):
                 content, prompt = items[i][1], items[i][2] if len(items[i]) > 2 else None
@@ -203,13 +232,15 @@ class M2Kernel(ProcessMetaKernel):
             None)
 
         for r in regions:
-            if r['kind'] != 'gap':
+            if r['kind'] in ('prompted', 'unprompted'):
                 r['html'] = self._add_vector_graphics_css(r['html'])
 
         result = None
         for i, r in enumerate(regions):
             if r['kind'] == 'gap':
                 self.Write(r['text'])
+            elif r['kind'] == 'file':
+                self._send_file(r['path'])
             elif r['kind'] == 'unprompted':
                 self._send_display_data(r['html'], r['text'] + "\n\n")
             elif r['kind'] == 'prompted':
@@ -234,6 +265,8 @@ class M2Kernel(ProcessMetaKernel):
                     items.append(('gap', gap))
                 if m.group(5) is not None:
                     items.append(('text', m.group(5)))
+                elif m.group(6) is not None:
+                    items.append(('file', m.group(6)))
                 elif m.group(1) is not None:
                     items.append(('prompted', re.sub(r"[\x0e\x11\x12]", "", m.group(0)), m.group(1)))
                 else:
@@ -253,6 +286,8 @@ class M2Kernel(ProcessMetaKernel):
                     items.append(('gap', gap))
                 if m.group(2) is not None:
                     items.append(('text', m.group(2)))
+                elif m.group(3) is not None:
+                    items.append(('file', m.group(3)))
                 else:
                     items.append(('prompted', re.sub(r"\x02html:|\x05", "", m.group(0))))
                 pos = m.end()
@@ -266,15 +301,22 @@ class M2Kernel(ProcessMetaKernel):
             if not output:
                 return None
             items = []
-            for block in re.split(r'(?=^o\d+\s+[=:])', output, flags=re.MULTILINE):
-                block = block.strip()
-                if not block:
+            # with one capturing group, re.split alternates text and
+            # captures, so every other part is the path of a local file to send
+            parts = re.split(r'\x17([^\x17]*)\x17', output)
+            for j, part in enumerate(parts):
+                if j % 2:
+                    items.append(('file', part, None))
                     continue
-                m = re.search(r'^(o\d+)\s+[=:]', block, re.MULTILINE)
-                if m:
-                    items.append(('prompted', block, m.group(1)))
-                else:
-                    items.append(('gap', block, None))
+                for block in re.split(r'(?=^o\d+\s+[=:])', part, flags=re.MULTILINE):
+                    block = block.strip()
+                    if not block:
+                        continue
+                    m = re.search(r'^(o\d+)\s+[=:]', block, re.MULTILINE)
+                    if m:
+                        items.append(('prompted', block, m.group(1)))
+                    else:
+                        items.append(('gap', block, None))
             # Merge consecutive prompted items with the same prompt number
             merged = []
             for kind, content, prompt in items:
@@ -292,6 +334,8 @@ class M2Kernel(ProcessMetaKernel):
             for i, (kind, content, prompt) in enumerate(merged):
                 if kind == 'gap':
                     self.Write(content)
+                elif kind == 'file':
+                    self._send_file(content)
                 elif kind == 'prompted':
                     if i == last_prompted_i:
                         result = M2Text(content)

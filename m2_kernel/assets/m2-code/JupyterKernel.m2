@@ -117,16 +117,10 @@ toURL FilePosition := p -> (
 
 show Hypertext := show TEX := print
 
-mimetypecmd = (
-    if run "command -v xdg-mime > /dev/null" == 0
-    then "!xdg-mime query filetype "
-    else if run "command -v mimetype > /dev/null" == 0
-    then "!mimetype -b "
-    else if run "command -v file > /dev/null" == 0
-    then "!file --mime -b "
-    else "false ")
-
 windowOpen = url -> LITERAL("<script>window.open(\"" | url |"\")</script>")
+
+-- local files are sent by the kernel, which reads the file at this path
+jupyterFileTag = "\x17" -- opens and closes the path
 
 showURL = url -> (
     if match("^http", url) then windowOpen url
@@ -136,13 +130,11 @@ showURL = url -> (
 	    then substring(m#1, url)
 	    else url);
 	if not fileExists file then error(file, " does not exist");
-	makeDirectory "show_files";
-	copyFile(file, file = "show_files/" | baseFilename file);
-	mimetype := first lines get(mimetypecmd | file);
-	if match("^image", mimetype) then IMG("src" => file, "alt" => baseFilename file)
-	else windowOpen("/files/" | file)))
+	concatenate(jupyterFileTag, realpath file, jupyterFileTag)))
 
-show URL := url -> print showURL url#0
+show URL := url -> (
+    x := showURL url#0;
+    if instance(x, String) then (<< x << flush;) else print x)
 
 beginDocumentation()
 
@@ -179,11 +171,14 @@ assert(try showURL "/nonexistent/foo.png" then false else true)
 ///
 
 TEST ///
--- images have alt text, which is also their plain text output
+-- local files are tagged with their absolute path for the kernel to send
 debug JupyterKernel
-makeDirectory(dir = temporaryFileName())
-changeDirectory dir
 file = temporaryFileName() | ".svg"
 file << "<svg xmlns=\"http://www.w3.org/2000/svg\"/>" << close
-assert Equation(net showURL file, baseFilename file)
+tagged = "\x17" | realpath file | "\x17"
+assert Equation(showURL file, tagged)
+assert Equation(showURL("file://" | file), tagged)
+-- relative paths too
+changeDirectory replace("[^/]*$", "", file)
+assert Equation(showURL baseFilename file, tagged)
 ///

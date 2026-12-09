@@ -1,4 +1,7 @@
+import base64
+import os
 import re
+import tempfile
 import unittest
 import jupyter_kernel_test as jkt
 
@@ -68,6 +71,57 @@ class M2KernelTests(jkt.KernelTests):
                 for text in texts:
                     self.assertIn("\n", text)
                     self.assertNotIn("\r", text)
+
+    def test_show_file(self):
+        # a 1x1 PNG
+        png = ("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk"
+               "YPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
+        svg = '<svg xmlns="http://www.w3.org/2000/svg"/>'
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmpdir = os.path.realpath(tmpdir)
+            pngfile = os.path.join(tmpdir, "foo.png")
+            with open(pngfile, "wb") as f:
+                f.write(base64.b64decode(png))
+            svgfile = os.path.join(tmpdir, "foo.svg")
+            with open(svgfile, "w") as f:
+                f.write(svg)
+            # from a read-only directory, so nothing may be written there
+            code = (f'dir = currentDirectory(); changeDirectory "/";\n'
+                    f'1\nshow URL "file://{pngfile}"\nshow URL "{svgfile}"\n'
+                    f'2\nchangeDirectory dir;')
+            for mode in ["standard", "webapp", "texmacs"]:
+                with self.subTest(mode=mode):
+                    self.execute_helper(code=f"%mode {mode}")
+                    _, output_msgs = self.execute_helper(code=code, timeout=60)
+                    data = [msg["content"]["data"] for msg in output_msgs
+                            if msg["msg_type"] in ("display_data",
+                                                   "execute_result")]
+                    # each file is its own output, in order
+                    self.assertEqual(len(data), 4)
+                    self.assertNotIn("image/png", data[0])
+                    self.assertEqual(data[1]["image/png"], png)
+                    self.assertEqual(data[1]["text/plain"], pngfile)
+                    self.assertEqual(data[2]["image/svg+xml"], svg)
+                    self.assertEqual(data[2]["text/plain"], svgfile)
+                    self.assertNotIn("image/svg+xml", data[3])
+
+    def test_show_unreadable_file(self):
+        # the rest of the cell's output survives
+        code = '<< "\\x17/nonexistent/foo.png\\x17" << flush;\n1'
+        for mode in ["standard", "webapp", "texmacs"]:
+            with self.subTest(mode=mode):
+                self.execute_helper(code=f"%mode {mode}")
+                _, output_msgs = self.execute_helper(code=code, timeout=60)
+                errors = [msg["content"]["text"] for msg in output_msgs
+                          if msg["msg_type"] == "stream"
+                          and msg["content"]["name"] == "stderr"]
+                self.assertEqual(len(errors), 1)
+                self.assertIn("can't show /nonexistent/foo.png", errors[0])
+                self.assertNotIn("display_data",
+                                 [msg["msg_type"] for msg in output_msgs])
+                self.assertEqual(
+                    len([msg for msg in output_msgs
+                         if msg["msg_type"] == "execute_result"]), 1)
 
 if __name__ == "__main__":
     unittest.main()
