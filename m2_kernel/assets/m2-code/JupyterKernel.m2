@@ -1,4 +1,4 @@
-newPackage "JupyterKernel"
+newPackage("JupyterKernel", PackageImports => {"Text"})
 
 export {"changeJupyterMode"}
 
@@ -8,8 +8,6 @@ importFrom(Core, {
 	"InputContinuationPrompt",
 	"toURL"
 	})
-
-beginDocumentation()
 
 protect Jupyter
 
@@ -138,6 +136,8 @@ show URL := url -> (
 	mimetype := first lines get(mimetypecmd | file);
 	if match("^image", mimetype) then print IMG("src" => file)
 	else windowOpen("/files/" | file)))
+
+beginDocumentation()
 
 TEST ///
 -- source files in the Macaulay2 distribution link to GitHub
