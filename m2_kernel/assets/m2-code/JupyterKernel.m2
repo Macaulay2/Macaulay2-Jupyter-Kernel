@@ -139,7 +139,7 @@ showURL = url -> (
 	makeDirectory "show_files";
 	copyFile(file, file = "show_files/" | baseFilename file);
 	mimetype := first lines get(mimetypecmd | file);
-	if match("^image", mimetype) then IMG("src" => file)
+	if match("^image", mimetype) then IMG("src" => file, "alt" => baseFilename file)
 	else windowOpen("/files/" | file)))
 
 show URL := url -> print showURL url#0
@@ -176,4 +176,14 @@ assert Equation(html showURL "https://www.macaulay2.com",
     "<script>window.open(\"https://www.macaulay2.com\")</script>")
 -- missing files are an error
 assert(try showURL "/nonexistent/foo.png" then false else true)
+///
+
+TEST ///
+-- images have alt text, which is also their plain text output
+debug JupyterKernel
+makeDirectory(dir = temporaryFileName())
+changeDirectory dir
+file = temporaryFileName() | ".svg"
+file << "<svg xmlns=\"http://www.w3.org/2000/svg\"/>" << close
+assert Equation(net showURL file, baseFilename file)
 ///
