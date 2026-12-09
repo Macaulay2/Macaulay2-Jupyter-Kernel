@@ -206,17 +206,22 @@ class M2KernelTests(jkt.KernelTests):
         png = ("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk"
                "YPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
         svg = '<svg xmlns="http://www.w3.org/2000/svg"/>'
+        pdf = b"%PDF-1.0\n%%EOF\n"
         with tempfile.TemporaryDirectory() as tmpdir:
             tmpdir = os.path.realpath(tmpdir)
-            pngfile = os.path.join(tmpdir, "foo.png")
-            with open(pngfile, "wb") as f:
-                f.write(base64.b64decode(png))
-            svgfile = os.path.join(tmpdir, "foo.svg")
-            with open(svgfile, "w") as f:
-                f.write(svg)
+            pngfile, svgfile, pdffile, txtfile = [
+                os.path.join(tmpdir, f"foo.{ext}")
+                for ext in ["png", "svg", "pdf", "txt"]]
+            for path, contents in [(pngfile, base64.b64decode(png)),
+                                   (svgfile, svg.encode()),
+                                   (pdffile, pdf),
+                                   (txtfile, b"foo\n")]:
+                with open(path, "wb") as f:
+                    f.write(contents)
             # from a read-only directory, so nothing may be written there
             code = (f'dir = currentDirectory(); changeDirectory "/";\n'
                     f'1\nshow URL "file://{pngfile}"\nshow URL "{svgfile}"\n'
+                    f'show URL "{pdffile}"\nshow URL "{txtfile}"\n'
                     f'2\nchangeDirectory dir;')
             for mode in ["standard", "webapp", "texmacs"]:
                 with self.subTest(mode=mode):
@@ -226,13 +231,18 @@ class M2KernelTests(jkt.KernelTests):
                             if msg["msg_type"] in ("display_data",
                                                    "execute_result")]
                     # each file is its own output, in order
-                    self.assertEqual(len(data), 4)
-                    self.assertNotIn("image/png", data[0])
+                    self.assertEqual(len(data), 6)
+                    self.assertRegex(data[0]["text/plain"], r"^o\d+ = 1")
                     self.assertEqual(data[1]["image/png"], png)
                     self.assertEqual(data[1]["text/plain"], pngfile)
                     self.assertEqual(data[2]["image/svg+xml"], svg)
                     self.assertEqual(data[2]["text/plain"], svgfile)
-                    self.assertNotIn("image/svg+xml", data[3])
+                    self.assertEqual(data[3]["application/pdf"],
+                                     base64.b64encode(pdf).decode())
+                    self.assertEqual(data[3]["text/plain"], pdffile)
+                    # other types get only the path
+                    self.assertEqual(data[4], {"text/plain": txtfile})
+                    self.assertRegex(data[5]["text/plain"], r"^o\d+ = 2")
 
     def test_show_unreadable_file(self):
         # the rest of the cell's output survives
