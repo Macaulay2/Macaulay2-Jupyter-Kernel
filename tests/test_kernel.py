@@ -117,6 +117,25 @@ class M2KernelTests(jkt.KernelTests):
                     self.assertIn("\n", text)
                     self.assertNotIn("\r", text)
 
+    def test_standard_superscripts(self):
+        # the row of exponents above an "oN =" or "oN :" line stays with
+        # it, with each exponent just after its S
+        for code, prompt in [("S = QQ[x,y,z];\nres coker vars S", "="),
+                             ("vars S", ":")]:
+            with self.subTest(code=code):
+                _, output_msgs = self.execute_helper(code=code, timeout=60)
+                self.assertNotIn("stream", [msg["msg_type"]
+                                            for msg in output_msgs])
+                results = [msg["content"]["data"]["text/plain"]
+                           for msg in output_msgs
+                           if msg["msg_type"] == "execute_result"]
+                self.assertEqual(len(results), 1)
+                m = re.search(rf"^(.*)\n(o\d+ {prompt} .*)$", results[0],
+                              re.MULTILINE)
+                self.assertIsNotNone(m)
+                exponents, line = m.groups()
+                self.assertEqual(exponents.index("1"), line.index("S") + 1)
+
     def test_show_file(self):
         # a 1x1 PNG
         png = ("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk"
