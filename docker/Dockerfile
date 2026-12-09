@@ -1,4 +1,4 @@
-FROM jupyter/base-notebook
+FROM quay.io/jupyter/base-notebook
 
 # install M2
 USER root
