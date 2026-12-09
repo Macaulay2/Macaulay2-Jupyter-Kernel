@@ -44,6 +44,19 @@ class M2KernelTests(jkt.KernelTests):
         self.assertIn("<style>", html)
         self.assertIn("svg.M2Svg {", html)
 
+    def test_show_vector_graphics(self):
+        # printed inline with the CSS rather than written to an SVG file
+        self.execute_helper(code="%mode webapp")
+        _, output_msgs = self.execute_helper(
+            code='needsPackage "VectorGraphics"; show Circle{[0,0],1}',
+            timeout=60)
+        data = [msg["content"]["data"] for msg in output_msgs
+                if msg["msg_type"] == "display_data"]
+        self.assertEqual(len(data), 1)
+        self.assertIn('<svg class="M2Svg"', data[0]["text/html"])
+        self.assertIn("<style>", data[0]["text/html"])
+        self.assertNotIn("image/svg+xml", data[0])
+
     def test_no_css_without_vector_graphics(self):
         self.assertNotIn("<style>", self.webapp_html_result("1 + 1"))
 

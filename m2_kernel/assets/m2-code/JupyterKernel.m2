@@ -1,4 +1,4 @@
-newPackage("JupyterKernel", PackageImports => {"Text"})
+newPackage("JupyterKernel", PackageImports => {"Text", "VectorGraphics"})
 
 export {"changeJupyterMode"}
 
@@ -115,7 +115,8 @@ toURL FilePosition := p -> (
 
 -- redefine show to display things in Jupyter
 
-show Hypertext := show TEX := print
+-- VectorGraphics would write an SVG file without its CSS and scripts
+show Hypertext := show TEX := show GraphicsObject := print
 
 windowOpen = url -> LITERAL("<script>window.open(\"" | url |"\")</script>")
 
