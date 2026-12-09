@@ -150,6 +150,19 @@ class M2KernelTests(jkt.KernelTests):
                 for msg in output_msgs[0], output_msgs[3]:
                     self.assertNotIn("error",
                                      msg["content"]["data"]["text/plain"])
+                # with two errors, each is an error output, and the reply
+                # reports the first
+                reply, output_msgs = self.execute_helper(
+                    code="1/0\nfoo(3)", timeout=60)
+                self.assertEqual(reply["content"]["status"], "error")
+                self.assertEqual([msg["msg_type"] for msg in output_msgs],
+                                 ["error", "error"])
+                errors = [msg["content"] for msg in output_msgs]
+                self.assertEqual(errors[0]["evalue"], "division by zero")
+                self.assertTrue(errors[1]["evalue"].startswith(
+                    "no method for adjacent objects"))
+                self.assertEqual(reply["content"],
+                                 {**reply["content"], **errors[0]})
 
     def test_printed_text(self):
         # text printed before and after an output is its own stream, in
