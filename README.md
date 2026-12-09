@@ -47,11 +47,11 @@ $ python3 -m m2_kernel install
 ## Docker
 
 A docker image packing the latest versions of the kernel and Macaulay2 is
-available as `dtorrance/m2jk`.  To run locally, you need to map port `8888`
-in the container to a port on your machine, e.g., `10000`.
+available as `ghcr.io/macaulay2/m2jk`.  To run locally, you need to map port
+`8888` in the container to a port on your machine, e.g., `10000`.
 
 ```bash
-$ docker run -p 10000:8888 dtorrance/m2jk &
+$ docker run -p 10000:8888 ghcr.io/macaulay2/m2jk &
 ```
 
 Then visit `http://localhost:10000/?token=...`, using the token from the URL
