@@ -97,12 +97,18 @@ toURL String := url -> replace(
     "https://www.macaulay2.com/doc/Macaulay2/share/", oldToURL url)
 packagesDirectory = realpath(prefixDirectory | currentLayout#"packages")
 toURL FilePosition := p -> (
-    if not match("^" | regexQuote packagesDirectory, p#0) then return p#0;
-    file := substring(#packagesDirectory, p#0);
-    -- in the source tree, Core is in m2/ and startup.m2 is generated
-    file = if match("^Core/", file)
-    then "m2/" | replace("^startup\\.m2$", "startup.m2.in", substring(5, file))
-    else "packages/" | file;
+    file := p#0;
+    -- startup.m2 is compiled into M2, so unless patched (as on Debian),
+    -- its location is wherever M2 was built
+    file = if match("/M2/Macaulay2/m2/startup\\.m2\\.in$", file)
+    then "m2/startup.m2.in"
+    else if match("^" | regexQuote packagesDirectory, file) then (
+	file = substring(#packagesDirectory, file);
+	-- in the source tree, Core is in m2/ and startup.m2 is generated
+	if match("^Core/", file)
+	then "m2/" | replace("^startup\\.m2$", "startup.m2.in", substring(5, file))
+	else "packages/" | file)
+    else return p#0;
     concatenate("https://github.com/Macaulay2/M2/blob/release-",
 	version#"VERSION", "/M2/Macaulay2/", file,
 	"#L", toString p#1, if #p >= 5 and p#3 != p#1 then ("-L", toString p#3)))
