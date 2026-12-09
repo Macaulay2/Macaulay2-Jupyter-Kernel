@@ -5,7 +5,7 @@ push: # build
 	docker push dtorrance/m2jk
 
 run: # build
-	docker run -p 8890:8890 testok
+	docker run -p 10000:8888 testok
 
 build:
 	cp ../demo/test.ipynb .
