@@ -151,6 +151,37 @@ class M2KernelTests(jkt.KernelTests):
                     self.assertNotIn("error",
                                      msg["content"]["data"]["text/plain"])
 
+    def test_printed_text(self):
+        # text printed before and after an output is its own stream, in
+        # order, without the kernel's markup; print goes through the mode's
+        # print method, which is rich only in webapp mode
+        for mode, print_type in [("standard", "stream"),
+                                 ("webapp", "display_data"),
+                                 ("texmacs", "stream")]:
+            with self.subTest(mode=mode):
+                self.execute_helper(code=f"%mode {mode}")
+                _, output_msgs = self.execute_helper(
+                    code='<< "before" << endl;\n1\n<< "after" << endl;\n2',
+                    timeout=60)
+                self.assertEqual(
+                    [msg["msg_type"] for msg in output_msgs],
+                    ["stream", "display_data", "stream", "execute_result"])
+                for msg, text in [(output_msgs[0], "before"),
+                                  (output_msgs[2], "after")]:
+                    self.assertEqual(msg["content"]["name"], "stdout")
+                    self.assertEqual(msg["content"]["text"], text)
+                for msg in output_msgs[1], output_msgs[3]:
+                    self.assertNotRegex(msg["content"]["data"]["text/plain"],
+                                        r"[\x00-\x09\x0b-\x1f]")
+                _, output_msgs = self.execute_helper(code='print "hello"',
+                                                     timeout=60)
+                self.assertEqual([msg["msg_type"] for msg in output_msgs],
+                                 [print_type])
+                content = output_msgs[0]["content"]
+                text = (content["text"] if print_type == "stream"
+                        else content["data"]["text/plain"])
+                self.assertEqual(text.rstrip("\n"), "hello")
+
     def test_standard_superscripts(self):
         # the row of exponents above an "oN =" or "oN :" line stays with
         # it, with each exponent just after its S

@@ -137,11 +137,17 @@ class M2Kernel(ProcessMetaKernel):
 
     # an output's "oN =" or "oN :" line, which needn't be its first line
     # (e.g. superscripts go above it)
-    output_prompt_regex = re.compile(r"^(o\d+)\s+[=:]", re.MULTILINE)
+    output_prompt = r"o\d+\s+[=:]"
+    output_prompt_regex = re.compile(rf"^(?={output_prompt})(o\d+)",
+                                     re.MULTILINE)
     # where standard mode's text is split into outputs: at the blank lines
     # before the rows of a line with an output prompt
     standard_split_regex = re.compile(
-        r"(?:^\n)+(?=(?:.+\n)*o\d+\s+[=:])", re.MULTILINE)
+        rf"(?:^\n)+(?=(?:.+\n)*{output_prompt})", re.MULTILINE)
+    # where an output ends in standard mode: its rows are indented under its
+    # output prompts, so printed text starts a line with something else
+    standard_output_end_regex = re.compile(
+        rf"^(?!{output_prompt})\S", re.MULTILINE)
     # an error or warning from M2 (see printMessage in d/stdiop.d), up to the
     # next blank line or message; the pty merges M2's stderr into its stdout
     message_location = r'(?:"[^"\n]+"|\S+):\d+:\d+:\(\d+\):(?:\[\d+\]:)? '
@@ -359,18 +365,25 @@ class M2Kernel(ProcessMetaKernel):
 
         else:  # standard mode
             items = []
+            def add_block(block, prompt):
+                # keep the first row's leading spaces, which align it with
+                # the rows below
+                block = re.sub(r"\A\s*\n", "", block).rstrip()
+                if block:
+                    items.append(('prompted' if prompt else 'gap', block,
+                                  prompt))
             def add_outputs(text):
                 for block in self.standard_split_regex.split(text):
-                    # keep the first row's leading spaces, which align it
-                    # with the rows below
-                    block = re.sub(r"\A\s*\n", "", block).rstrip()
-                    if not block:
-                        continue
                     m = self.output_prompt_regex.search(block)
                     if m:
-                        items.append(('prompted', block, m.group(1)))
+                        # the text after the output was printed after it
+                        end = self.standard_output_end_regex.search(
+                            block, m.end())
+                        pos = end.start() if end else len(block)
+                        add_block(block[:pos], m.group(1))
+                        add_block(block[pos:], None)
                     else:
-                        items.append(('gap', block, None))
+                        add_block(block, None)
             def add_text(text):
                 # errors and warnings are taken out first, so that they aren't
                 # added to the output before them
