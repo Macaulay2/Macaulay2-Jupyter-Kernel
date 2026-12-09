@@ -135,6 +135,14 @@ class M2Kernel(ProcessMetaKernel):
         re.DOTALL | re.VERBOSE
     )
 
+    # an output's "oN =" or "oN :" line, which needn't be its first line
+    # (e.g. superscripts go above it)
+    output_prompt_regex = re.compile(r"^(o\d+)\s+[=:]", re.MULTILINE)
+    # where standard mode's text is split into outputs: at the blank lines
+    # before the rows of a line with an output prompt
+    standard_split_regex = re.compile(
+        r"(?:^\n)+(?=(?:.+\n)*o\d+\s+[=:])", re.MULTILINE)
+
     @property
     def vector_graphics_css(self):
         "Contents of VectorGraphics.css from the M2 installation, read on first use."
@@ -210,11 +218,8 @@ class M2Kernel(ProcessMetaKernel):
                 else:
                     i += 1
                 # Extract prompt from text when not available from tag (e.g. texmacs).
-                # Use re.MULTILINE because multi-row nets (matrices, types with
-                # superscripts) put the "oN =" or "oN :" on a line that may not
-                # be the first line of the text block.
                 if prompt is None and text:
-                    pm = re.search(r'^(o\d+)\s+[=:]', text, re.MULTILINE)
+                    pm = self.output_prompt_regex.search(text)
                     if pm:
                         prompt = pm.group(1)
                 regions.append({'kind': kind, 'html': html, 'text': text, 'prompt': prompt})
@@ -306,16 +311,15 @@ class M2Kernel(ProcessMetaKernel):
             return self._emit_output(items)
 
         else:  # standard mode
-            output = output.strip()
-            if not output:
-                return None
             items = []
             def add_text(text):
-                for block in re.split(r'(?=^o\d+\s+[=:])', text, flags=re.MULTILINE):
-                    block = block.strip()
+                for block in self.standard_split_regex.split(text):
+                    # keep the first row's leading spaces, which align it
+                    # with the rows below
+                    block = re.sub(r"\A\s*\n", "", block).rstrip()
                     if not block:
                         continue
-                    m = re.search(r'^(o\d+)\s+[=:]', block, re.MULTILINE)
+                    m = self.output_prompt_regex.search(block)
                     if m:
                         items.append(('prompted', block, m.group(1)))
                     else:
