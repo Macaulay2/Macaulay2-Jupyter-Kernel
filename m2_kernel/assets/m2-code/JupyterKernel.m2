@@ -91,6 +91,15 @@ changeJupyterMode = mode -> (
 
 topLevelMode = Jupyter
 
+-- help captures examples without stored output; keep our markup out of them
+oldCapture = lookup(capture, String)
+capture String := opts -> s -> (
+    mode := topLevelMode;
+    topLevelMode = Standard;
+    ret := (oldCapture opts) s;
+    topLevelMode = mode;
+    ret)
+
 -- make links in help point to webpage
 oldHtmlFilename = lookup(htmlFilename, DocumentTag)
 htmlFilename DocumentTag := t -> (
@@ -182,6 +191,15 @@ assert Equation(html showURL "https://www.macaulay2.com",
     "<script>window.open(\"https://www.macaulay2.com\")</script>")
 -- missing files are an error
 assert(try showURL "/nonexistent/foo.png" then false else true)
+///
+
+TEST ///
+-- examples run by help are captured without the kernel's markup
+debug JupyterKernel
+(err, out) = capture("1 + 1", UserMode => false)
+assert(topLevelMode === Jupyter)
+assert not match("[\\x02\\x05\\x0e\\x11\\x12\\x16\\x1f]", out)
+assert match("o1 = 2", out)
 ///
 
 TEST ///
