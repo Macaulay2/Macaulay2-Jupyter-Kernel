@@ -13,6 +13,8 @@ jobs:
           cache: pip
       - name: Install Macaulay2
         run: sudo apt-get install -y macaulay2 --no-install-recommends
+      - name: Test JupyterKernel package
+        run: M2 -q --stop --silent -e 'check loadPackage("JupyterKernel", FileName => "m2_kernel/assets/m2-code/JupyterKernel.m2"); exit 0'
       - name: Build kernel
         run: pip install .
       - name: Install kernel
