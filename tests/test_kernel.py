@@ -17,6 +17,11 @@ class M2KernelTests(jkt.KernelTests):
 
     code_execute_result = [{"code": "1 + 1"}]
 
+    # a warning that local x shields the one before it
+    code_stderr = "() -> (x := 1; x := 2)"
+
+    code_generate_error = "1/0"
+
     completion_samples = [{"text": "ring"}]
 
     complete_code_samples = ["1 + 1\n"]
@@ -116,6 +121,35 @@ class M2KernelTests(jkt.KernelTests):
                 for text in texts:
                     self.assertIn("\n", text)
                     self.assertNotIn("\r", text)
+
+    def test_errors(self):
+        # the whole error is an error output, rather than stdout or part of
+        # the output before it, and the lines after it still run; the
+        # warning just before it goes to stderr
+        for mode in ["standard", "webapp", "texmacs"]:
+            with self.subTest(mode=mode):
+                self.execute_helper(code=f"%mode {mode}")
+                reply, output_msgs = self.execute_helper(
+                    code="1\n1foo\n2", timeout=60)
+                self.assertEqual(reply["content"]["status"], "error")
+                self.assertEqual(
+                    [msg["msg_type"] for msg in output_msgs],
+                    ["display_data", "stream", "error", "execute_result"])
+                stream = output_msgs[1]["content"]
+                self.assertEqual(stream["name"], "stderr")
+                self.assertIn("warning: character 'f' immediately following",
+                              stream["text"])
+                self.assertNotIn("error", stream["text"])
+                error = output_msgs[2]["content"]
+                self.assertEqual(error["ename"], "error")
+                self.assertTrue(error["evalue"].startswith(
+                    "no method for adjacent objects"))
+                self.assertIn("SPACE", error["evalue"])
+                self.assertEqual(reply["content"],
+                                 {**reply["content"], **error})
+                for msg in output_msgs[0], output_msgs[3]:
+                    self.assertNotIn("error",
+                                     msg["content"]["data"]["text/plain"])
 
     def test_standard_superscripts(self):
         # the row of exponents above an "oN =" or "oN :" line stays with
