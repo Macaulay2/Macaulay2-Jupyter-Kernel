@@ -54,5 +54,20 @@ class M2KernelTests(jkt.KernelTests):
             self.result("{oo, ooo, oooo}")["text/plain"].splitlines()[0],
             f"o{n + 3} = {{33, 22, 11}}")
 
+    def test_no_carriage_returns(self):
+        # two values, so both display_data and execute_result are checked
+        code = "R = QQ[x_0..x_3];\nmatrix {{x_0, x_1}, {x_2, x_3}}\nmatrix {{x_0, x_1}, {x_2, x_3}}"
+        for mode in ["standard", "webapp", "texmacs"]:
+            with self.subTest(mode=mode):
+                self.execute_helper(code=f"%mode {mode}")
+                _, output_msgs = self.execute_helper(code=code, timeout=60)
+                texts = [msg["content"]["data"]["text/plain"]
+                         for msg in output_msgs
+                         if msg["msg_type"] in ("display_data", "execute_result")]
+                self.assertEqual(len(texts), 2)
+                for text in texts:
+                    self.assertIn("\n", text)
+                    self.assertNotIn("\r", text)
+
 if __name__ == "__main__":
     unittest.main()
