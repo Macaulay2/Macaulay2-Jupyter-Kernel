@@ -147,7 +147,7 @@ beginDocumentation()
 
 TEST ///
 -- source files in the Macaulay2 distribution link to GitHub
-importFrom(Core, "toURL")
+debug Core
 url = "https://github.com/Macaulay2/M2/blob/release-" | version#"VERSION" |
     "/M2/Macaulay2/"
 assert match("href=\"" | regexQuote url | "m2/matrix1\\.m2#L\\d+-L\\d+\"",
@@ -162,7 +162,7 @@ assert Equation(toURL new FilePosition from ("/tmp/foo.m2", 1, 2), "/tmp/foo.m2"
 
 TEST ///
 -- documentation links point to the website
-importFrom(Core, "toURL")
+debug Core
 assert Equation(
     toURL "share/doc/Macaulay2/Macaulay2Doc/html/index.html",
     "https://www.macaulay2.com/doc/Macaulay2/share/doc/Macaulay2/Macaulay2Doc/html/index.html")
