@@ -142,6 +142,13 @@ class M2Kernel(ProcessMetaKernel):
     # before the rows of a line with an output prompt
     standard_split_regex = re.compile(
         r"(?:^\n)+(?=(?:.+\n)*o\d+\s+[=:])", re.MULTILINE)
+    # an error or warning from M2 (see printMessage in d/stdiop.d), up to the
+    # next blank line or message; the pty merges M2's stderr into its stdout
+    message_location = r'(?:"[^"\n]+"|\S+):\d+:\d+:\(\d+\):(?:\[\d+\]:)? '
+    message_regex = re.compile(
+        rf'^{message_location}(?P<kind>error|warning): (?P<message>.*'
+        rf'(?:\n(?!{message_location}(?:error|warning): ).+)*)',
+        re.MULTILINE)
 
     @property
     def vector_graphics_css(self):
@@ -193,6 +200,46 @@ class M2Kernel(ProcessMetaKernel):
             'metadata': {},
             'transient': {}
         })
+
+    def _split_messages(self, text):
+        """Split text into M2's errors and warnings and the text between them,
+        as (match, text) pairs, where match is None for the text between."""
+        pos = 0
+        for m in self.message_regex.finditer(text):
+            yield None, text[pos:m.start()]
+            yield m, m.group(0)
+            pos = m.end()
+        yield None, text[pos:]
+
+    def _send_message(self, m):
+        """Send an error as an error output, which fails the cell, and a
+        warning to stderr."""
+        if m.group('kind') == 'warning':
+            self.Error(m.group(0))
+            return
+        content = {
+            'ename': 'error',
+            'evalue': m.group('message'),
+            'traceback': m.group(0).split("\n"),
+        }
+        self.send_response(self.iopub_socket, 'error', content)
+        # the reply reports the cell's first error, as M2 runs the lines
+        # after it
+        if self.kernel_resp['status'] != 'error':
+            self.kernel_resp = {
+                'status': 'error',
+                'execution_count': self.execution_count,
+                **content,
+            }
+
+    def _write_text(self, text):
+        "Write text to stdout, but send its errors and warnings."
+        for m, part in self._split_messages(text):
+            part = part.strip("\n")
+            if m:
+                self._send_message(m)
+            elif part:
+                self.Write(part)
 
     def _emit_output(self, items):
         """Pair tagged regions with their text regions; emit gaps as stream,
@@ -252,7 +299,7 @@ class M2Kernel(ProcessMetaKernel):
         result = None
         for i, r in enumerate(regions):
             if r['kind'] == 'gap':
-                self.Write(r['text'])
+                self._write_text(r['text'])
             elif r['kind'] == 'file':
                 self._send_file(r['path'])
             elif r['kind'] == 'unprompted':
@@ -312,7 +359,7 @@ class M2Kernel(ProcessMetaKernel):
 
         else:  # standard mode
             items = []
-            def add_text(text):
+            def add_outputs(text):
                 for block in self.standard_split_regex.split(text):
                     # keep the first row's leading spaces, which align it
                     # with the rows below
@@ -324,6 +371,14 @@ class M2Kernel(ProcessMetaKernel):
                         items.append(('prompted', block, m.group(1)))
                     else:
                         items.append(('gap', block, None))
+            def add_text(text):
+                # errors and warnings are taken out first, so that they aren't
+                # added to the output before them
+                for m, part in self._split_messages(text):
+                    if m:
+                        items.append(('message', m, None))
+                    else:
+                        add_outputs(part)
             # tagged regions are taken out first, since their text may
             # contain lines that look like output prompts (e.g. examples)
             pos = 0
@@ -352,6 +407,8 @@ class M2Kernel(ProcessMetaKernel):
             for i, (kind, content, prompt) in enumerate(merged):
                 if kind == 'gap':
                     self.Write(content)
+                elif kind == 'message':
+                    self._send_message(content)
                 elif kind == 'file':
                     self._send_file(content)
                 elif kind == 'rich':
