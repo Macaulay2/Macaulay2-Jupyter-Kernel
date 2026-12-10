@@ -9,6 +9,7 @@ from metakernel.process_metakernel import ProcessMetaKernel
 from metakernel.replwrap import REPLWrapper
 from .symbols import completion_symbols
 from .mode_magic import ModeMagic
+from .help_magic import M2HelpMagic
 from ._version import __version__
 
 class M2Display:
@@ -46,6 +47,10 @@ class M2Kernel(ProcessMetaKernel):
             "file_extension": ".m2",
             "version": self.version
         }
+
+    # ?x and ??x are M2 code, so help is only %help x
+    magic_prefixes = dict(magic="%", shell="!")
+    help_suffix = None
 
     kernel_json = {
         "argv": [
@@ -94,6 +99,7 @@ class M2Kernel(ProcessMetaKernel):
         self.version = subprocess.check_output(
             [self.execpath, "--version"], text=True).strip()
         self.register_magics(ModeMagic)
+        self.register_magics(M2HelpMagic)
 
     def makeWrapper(self):
         wrapper = REPLWrapper(
@@ -320,11 +326,15 @@ class M2Kernel(ProcessMetaKernel):
                     self._send_display_data(r['html'], r['text'] + "\n\n")
         return result
 
-    def do_execute_direct(self, code, silent=False):
-        # run parent do_execute_direct silently so we can modify the output
+    def _run(self, code):
+        "Run code in M2 and return its output, without sending it."
         output = super().do_execute_direct(code, True)
         # M2 runs in a pty, which turns each "\n" into "\r\n"
-        output = repr(output).replace("\r\n", "\n") if output else ""
+        return repr(output).replace("\r\n", "\n") if output else ""
+
+    def do_execute_direct(self, code, silent=False):
+        # run the code silently so we can modify the output
+        output = self._run(code)
 
         if self.mode == "webapp":
             items = []
@@ -440,6 +450,29 @@ class M2Kernel(ProcessMetaKernel):
                             'transient': {}
                         })
             return result
+
+    # see jupyterHelp in JupyterKernel.m2
+    help_regex = re.compile(r"\x1d([^\x1d]*)\x1d\x1f(.*?)\x16", re.DOTALL)
+
+    def get_usage(self):
+        "Shown by %help on its own."
+        return (
+            "%help NAME shows the documentation of NAME, as does Shift-Tab in\n"
+            "a notebook. %help %MAGIC shows the documentation of a magic,\n"
+            "and %lsmagic lists them.")
+
+    def get_kernel_help_on(self, info, level=0, none_on_fail=False):
+        """Help on a name for %help and the inspector: its help page, as HTML
+        and text, in every mode."""
+        name = info["help_obj"]
+        if name:
+            escaped = name.replace("\\", "\\\\").replace('"', '\\"')
+            m = self.help_regex.search(self._run(f'jupyterHelp "{escaped}"'))
+            if m:
+                # a net's rows are padded to its width
+                text = re.sub(r" +$", "", m.group(2), flags=re.MULTILINE)
+                return {"text/html": m.group(1), "text/plain": text}
+        return super().get_kernel_help_on(info, level, none_on_fail)
 
     def get_completions(self, info):
         return [s for s in completion_symbols if s.startswith(info["obj"])]
