@@ -125,6 +125,19 @@ class M2KernelTests(jkt.KernelTests):
             self.result("{oo, ooo, oooo}")["text/plain"].splitlines()[0],
             f"o{n + 3} = {{33, 22, 11}}")
 
+    def test_mode_magic_arguments(self):
+        # an unknown mode is an error and leaves the mode alone
+        _, output_msgs = self.execute_helper(code="%mode foo")
+        stderr = "".join(msg["content"]["text"] for msg in output_msgs
+                         if msg["msg_type"] == "stream"
+                         and msg["content"]["name"] == "stderr")
+        self.assertIn("expected one of ['standard', 'webapp', 'texmacs']",
+                      stderr)
+        self.assertNotIn("text/html", self.result("1 + 1"))
+        # modes aren't case-sensitive
+        self.execute_helper(code="%mode WebApp")
+        self.assertIn("text/html", self.result("1 + 1"))
+
     def test_no_carriage_returns(self):
         # two values, so both display_data and execute_result are checked
         code = "R = QQ[x_0..x_3];\nmatrix {{x_0, x_1}, {x_2, x_3}}\nmatrix {{x_0, x_1}, {x_2, x_3}}"
