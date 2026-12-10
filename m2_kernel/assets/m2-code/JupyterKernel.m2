@@ -173,6 +173,17 @@ assert match("^" | regexQuote url | "m2/startup\\.m2\\.in#L",
     toURL locate lines)
 assert match("^" | regexQuote url | "packages/Saturation\\.m2#L",
     toURL locate(saturate, Ideal))
+-- unless patched, startup.m2.in is wherever M2 was built
+assert Equation(toURL new FilePosition from (
+	"/build/M2/M2/Macaulay2/m2/startup.m2.in", 5, 1, 7, 2),
+    url | "m2/startup.m2.in#L5-L7")
+-- positions on one line or without an end get no end line
+debug JupyterKernel
+file = packagesDirectory | "Foo.m2"
+assert Equation(toURL new FilePosition from (file, 3, 1, 3, 5),
+    url | "packages/Foo.m2#L3")
+assert Equation(toURL new FilePosition from (file, 3, 1),
+    url | "packages/Foo.m2#L3")
 -- other source files are left alone
 assert Equation(toURL new FilePosition from ("/tmp/foo.m2", 1, 2), "/tmp/foo.m2")
 ///
