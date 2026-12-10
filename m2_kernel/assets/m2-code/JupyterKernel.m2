@@ -186,6 +186,13 @@ assert Equation(
 ///
 
 TEST ///
+-- links in help to other documentation pages point to the website
+assert match(regexQuote(
+	"href=\"https://www.macaulay2.com/doc/Macaulay2/share/doc/Macaulay2/Macaulay2Doc/html/_ideal.html\""),
+    html help "ideal")
+///
+
+TEST ///
 -- web URLs are opened in a new window
 debug JupyterKernel
 assert Equation(html showURL "https://www.macaulay2.com",
