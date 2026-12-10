@@ -1,11 +1,12 @@
 newPackage("JupyterKernel", PackageImports => {"Text", "VectorGraphics"})
 
-export {"changeJupyterMode"}
+export {"changeJupyterMode", "jupyterHelp"}
 
 importFrom(Core, {
 	"htmlFilename",
 	"InputPrompt",
 	"InputContinuationPrompt",
+	"isMissingDoc",
 	"toURL"
 	})
 
@@ -90,6 +91,17 @@ JupyterHidden.AfterEval = x -> (lineNumber -= 1;)
 
 changeJupyterMode = mode -> (
     jupyterMode = mode;
+    new JupyterHidden)
+
+-- help on a name for %help and the inspector, as its HTML between tags and
+-- then its text, or nothing if it isn't documented
+jupyterHelpTag = "\x1d"
+jupyterHelp = s -> (
+    if not isMissingDoc makeDocumentTag s then (
+	h := help s;
+	<< jupyterHelpTag << html h << jupyterHelpTag;
+	emitText net h;
+	<< flush);
     new JupyterHidden)
 
 topLevelMode = Jupyter

@@ -24,6 +24,10 @@ class M2KernelTests(jkt.KernelTests):
 
     completion_samples = [{"text": "ring"}]
 
+    code_page_something = "%help ideal"
+
+    code_inspect_sample = "ideal"
+
     complete_code_samples = ["1 + 1\n"]
     incomplete_code_samples = ["1 + 1"]
 
@@ -115,15 +119,69 @@ class M2KernelTests(jkt.KernelTests):
     def test_no_css_without_vector_graphics(self):
         self.assertNotIn("<style>", self.webapp_html_result("1 + 1"))
 
-    def test_mode_magic_keeps_output_history(self):
-        n = int(re.match(r"o(\d+)", self.result("11")["text/plain"]).group(1))
-        self.result("22")
-        self.result("33")
-        self.execute_helper(code="%mode standard")
-        # neither the line number nor oo, ooo, oooo should change
-        self.assertEqual(
-            self.result("{oo, ooo, oooo}")["text/plain"].splitlines()[0],
-            f"o{n + 3} = {{33, 22, 11}}")
+    def test_magics_keep_output_history(self):
+        # %mode and help run code in M2, but neither the line number nor oo,
+        # ooo, oooo should change
+        for code in ["%mode standard", "%help ideal"]:
+            with self.subTest(code=code):
+                n = int(re.match(r"o(\d+)",
+                                 self.result("11")["text/plain"]).group(1))
+                self.result("22")
+                self.result("33")
+                self.execute_helper(code=code)
+                self.assertEqual(
+                    self.result("{oo, ooo, oooo}")["text/plain"].splitlines()[0],
+                    f"o{n + 3} = {{33, 22, 11}}")
+
+    def test_help(self):
+        # the help page, as HTML with links to the website and as text
+        for code in ["%help ideal", "%%help ideal"]:
+            with self.subTest(code=code):
+                reply, output_msgs = self.execute_helper(code=code, timeout=60)
+                self.assertEqual(output_msgs, [])
+                data = reply["content"]["payload"][0]["data"]
+                self.assertIn("<h1>ideal -- make an ideal</h1>",
+                              data["text/html"])
+                self.assertIn('href="https://www.macaulay2.com/doc/Macaulay2/',
+                              data["text/html"])
+                self.assertTrue(data["text/plain"].startswith(
+                    "ideal -- make an ideal\n"))
+                self.assertNotRegex(data["text/plain"], r"(?m) $")
+        # and in the inspector
+        msg_id = self.kc.inspect("ideal")
+        reply = self.get_non_kernel_info_reply(timeout=60)
+        self.assertEqual(reply["parent_header"]["msg_id"], msg_id)
+        self.assertIn("<h1>ideal -- make an ideal</h1>",
+                      reply["content"]["data"]["text/html"])
+        self.flush_channels()
+        # names without documentation, and ones that need escaping
+        for name in ["fooBarBaz", '"', "\\"]:
+            with self.subTest(name=name):
+                reply, _ = self.execute_helper(code=f"%help {name}")
+                self.assertEqual(
+                    reply["content"]["payload"][0]["data"],
+                    {"text/plain": f"Sorry, no help is available on '{name}'."})
+                self.kc.inspect(name)
+                reply = self.get_non_kernel_info_reply(timeout=60)
+                self.assertFalse(reply["content"]["found"])
+                self.flush_channels()
+        # and on its own, how to use it
+        reply, _ = self.execute_helper(code="%help")
+        self.assertIn("%help NAME",
+                      reply["content"]["payload"][0]["data"]["text/plain"])
+
+    def test_question_marks_are_m2(self):
+        # ?x and ??x are M2 code, not help
+        self.assertIn("Ways to use ideal", self.result("?ideal")["text/plain"])
+        self.assertRegex(self.result("??ideal")["text/plain"],
+                         r"\Ao\d+ = ideal\n")
+        # and so is x?, though incomplete (read without execute_helper,
+        # since the reply to incomplete input has an invalid traceback)
+        self.kc.execute("ideal?")
+        reply = self.get_non_kernel_info_reply(timeout=60)
+        self.assertEqual(reply["content"]["status"], "error")
+        self.assertIn("input was incomplete", reply["content"]["evalue"])
+        self.flush_channels()
 
     def test_mode_magic_arguments(self):
         # an unknown mode is an error and leaves the mode alone
