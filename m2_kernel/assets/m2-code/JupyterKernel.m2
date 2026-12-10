@@ -82,6 +82,8 @@ Thing#{Jupyter, print} = x -> printAs(jupyterMode, x)
 -- added to Core in M2 1.26.05
 if not Hypertext#?{TeXmacs, Print} then
     Hypertext#{TeXmacs, Print} = x -> << "\2html:" << html x << "\5"
+-- print hypertext as HTML in texmacs mode too, as in webapp mode
+Hypertext#{TeXmacs, print} = Hypertext#{TeXmacs, Print}
 
 JupyterHidden = new Type of BasicList
 JupyterHidden.AfterEval = x -> (lineNumber -= 1;)
@@ -134,7 +136,8 @@ toURL FilePosition := p -> (
 -- VectorGraphics would write an SVG file without its CSS and scripts
 show Hypertext := show TEX := show GraphicsObject := print
 
-windowOpen = url -> LITERAL("<script>window.open(\"" | url |"\")</script>")
+windowOpen = url -> DIV {
+    LITERAL("<script>window.open(\"" | url |"\")</script>"), HREF url}
 
 -- local files are sent by the kernel, which reads the file at this path
 jupyterFileTag = "\x17" -- opens and closes the path
@@ -151,7 +154,9 @@ showURL = url -> (
 
 show URL := url -> (
     x := showURL url#0;
-    if instance(x, String) then (<< x << flush;) else print x)
+    if instance(x, String) then (<< x << flush;)
+    -- as HTML in standard mode too, like viewHelp
+    else printAs(if jupyterMode === Standard then WebApp else jupyterMode, x))
 
 -- viewHelp is help, but rendered as HTML in standard mode too, rather than
 -- opening local files that the browser may not be able to reach
@@ -204,10 +209,13 @@ assert match(regexQuote(
 ///
 
 TEST ///
--- web URLs are opened in a new window
+-- web URLs are opened in a new window, with a link in case they aren't
 debug JupyterKernel
-assert Equation(html showURL "https://www.macaulay2.com",
-    "<script>window.open(\"https://www.macaulay2.com\")</script>")
+x = showURL "https://www.macaulay2.com"
+assert match(regexQuote "<script>window.open(\"https://www.macaulay2.com\")</script>",
+    html x)
+assert match(regexQuote "<a href=\"https://www.macaulay2.com\">", html x)
+assert Equation(toString net x, "https://www.macaulay2.com")
 -- missing files are an error
 assert(try showURL "/nonexistent/foo.png" then false else true)
 ///

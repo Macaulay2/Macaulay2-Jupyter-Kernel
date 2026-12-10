@@ -275,6 +275,9 @@ class M2Kernel(ProcessMetaKernel):
                     pm = self.output_prompt_regex.search(text)
                     if pm:
                         prompt = pm.group(1)
+                # without one, it was printed (e.g. by show), not a value
+                if prompt is None:
+                    kind = 'unprompted'
                 regions.append({'kind': kind, 'html': html, 'text': text, 'prompt': prompt})
             else:  # orphaned text
                 i += 1

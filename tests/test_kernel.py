@@ -293,5 +293,22 @@ class M2KernelTests(jkt.KernelTests):
                     len([msg for msg in output_msgs
                          if msg["msg_type"] == "execute_result"]), 1)
 
+    def test_show_web_url(self):
+        # a script opens the page, with a link in case it doesn't, as HTML
+        # in every mode, and the URL is the plain text
+        url = "https://www.macaulay2.com"
+        for mode in ["standard", "webapp", "texmacs"]:
+            with self.subTest(mode=mode):
+                self.execute_helper(code=f"%mode {mode}")
+                _, output_msgs = self.execute_helper(
+                    code=f'show URL "{url}"', timeout=60)
+                self.assertEqual([msg["msg_type"] for msg in output_msgs],
+                                 ["display_data"])
+                data = output_msgs[0]["content"]["data"]
+                self.assertIn(f'<script>window.open("{url}")</script>',
+                              data["text/html"])
+                self.assertIn(f'<a href="{url}">', data["text/html"])
+                self.assertEqual(data["text/plain"].strip(), url)
+
 if __name__ == "__main__":
     unittest.main()
