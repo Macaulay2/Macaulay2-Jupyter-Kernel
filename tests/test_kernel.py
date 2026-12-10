@@ -175,13 +175,20 @@ class M2KernelTests(jkt.KernelTests):
         self.assertIn("Ways to use ideal", self.result("?ideal")["text/plain"])
         self.assertRegex(self.result("??ideal")["text/plain"],
                          r"\Ao\d+ = ideal\n")
-        # and so is x?, though incomplete (read without execute_helper,
-        # since the reply to incomplete input has an invalid traceback)
-        self.kc.execute("ideal?")
-        reply = self.get_non_kernel_info_reply(timeout=60)
+        # and so is x?, though incomplete
+        reply, _ = self.execute_helper(code="ideal?")
         self.assertEqual(reply["content"]["status"], "error")
         self.assertIn("input was incomplete", reply["content"]["evalue"])
-        self.flush_channels()
+
+    def test_incomplete_input(self):
+        # an error whose reply follows the spec (execute_helper checks it),
+        # after which M2 is back at its prompt
+        reply, _ = self.execute_helper(code="1 +")
+        self.assertEqual(reply["content"]["status"], "error")
+        self.assertEqual(reply["content"]["traceback"],
+                         ["Continuation prompt found - input was incomplete:",
+                          "1 +"])
+        self.assertRegex(self.result("2")["text/plain"], r"\Ao\d+ = 2\Z")
 
     def test_mode_magic_arguments(self):
         # an unknown mode is an error and leaves the mode alone
