@@ -5,6 +5,7 @@ import re
 import sys
 import configparser
 import subprocess
+from traitlets import CaselessStrEnum, Unicode
 from metakernel.process_metakernel import ProcessMetaKernel
 from metakernel.replwrap import REPLWrapper
 from .symbols import completion_symbols
@@ -32,6 +33,14 @@ class M2Text:
 class M2Kernel(ProcessMetaKernel):
     implementation = "macaulay2_jupyter_kernel"
     implementation_version = __version__
+    # read configuration from m2_kernel_config.py
+    app_name = "m2_kernel"
+
+    execpath = Unicode(
+        "M2", help="The Macaulay2 executable to run.").tag(config=True)
+    mode = CaselessStrEnum(
+        list(ModeMagic.modes), default_value="webapp",
+        help="The mode to start in.").tag(config=True)
 
     @property
     def banner(self):
@@ -73,28 +82,28 @@ class M2Kernel(ProcessMetaKernel):
 
     def __init__(self, *args, **kwargs):
         ProcessMetaKernel.__init__(self, *args, **kwargs)
-        self.execpath = "M2"
-        self.mode = "webapp"
         init_file = f"{os.path.dirname(__file__)}/assets/m2-code/JupyterKernel.m2"
         # also report where the packages are installed; see makeWrapper
         self.init_cmd = (
             f'load \"{init_file}\"; '
             r'stdio << "\x1d" | prefixDirectory | currentLayout#"packages" | "\x1d"')
 
-        config = configparser.ConfigParser()
+        # deprecated in favor of m2_kernel_config.py
         configpath = os.getenv("M2JK_CONFIG")
         if configpath:
+            self.log.warning(
+                "M2JK_CONFIG is deprecated; set M2Kernel.execpath and "
+                "M2Kernel.mode in m2_kernel_config.py instead")
+            config = configparser.ConfigParser()
             config.read(configpath)
             if "magic" in config:
                 if "execpath" in config["magic"]:
                     self.execpath = config["magic"]["execpath"]
                 if "mode" in config["magic"]:
-                    mode = config["magic"]["mode"]
-                    if mode in ModeMagic.modes:
-                        self.mode = mode
-                        self.init_cmd += f"; changeJupyterMode {ModeMagic.modes[mode]}"
-                    else:
-                        raise ValueError(f"expected one of {list(ModeMagic.modes.keys())}")
+                    self.mode = config["magic"]["mode"]
+
+        if self.mode != "webapp":
+            self.init_cmd += f"; changeJupyterMode {ModeMagic.modes[self.mode]}"
 
         self.version = subprocess.check_output(
             [self.execpath, "--version"], text=True).strip()

@@ -26,7 +26,7 @@ pip3 install jupyter
 Macaulay2 needs to be installed and on your path.
 If you are using Emacs as your front-end, it already is, but you can test it by `which M2`.
 Otherwise, you can achieve that by running `setup()` from within an M2 session.
-Alternatively, you can configure M2JK to use a specific binary.
+Alternatively, you can [configure](#configuration) M2JK to use a specific binary.
 
 ## Installation
 
@@ -82,6 +82,31 @@ Besides Macaulay2 code, cells can contain magics, which start with `%`.
 - `%lsmagic` lists the other magics, which come from
   [metakernel](https://github.com/Calysto/metakernel), and `%help %MAGIC` shows
   the documentation of one.
+
+## Configuration
+
+Two settings can be changed:
+
+- `M2Kernel.execpath` is the Macaulay2 executable to run (default `M2`).
+- `M2Kernel.mode` is the mode to start in: `webapp` (the default), `texmacs`,
+  or `standard`, as with `%mode`.
+
+Set them in a file named `m2_kernel_config.py` in your Jupyter config
+directory (run `jupyter --config-dir` to find it) or in the notebook's
+directory:
+
+```python
+c.M2Kernel.execpath = "/opt/macaulay2/bin/M2"
+c.M2Kernel.mode = "standard"
+```
+
+You can also give them as command-line options, e.g.,
+`--M2Kernel.mode=standard`, by adding them to `argv` in the kernel's
+`kernel.json` (run `jupyter kernelspec list` to find it).
+
+The `M2JK_CONFIG` environment variable, naming an INI file whose `[magic]`
+section sets `execpath` and `mode`, is deprecated and will be removed in a
+future release.
 
 <!-- Note that while the notebooks from the [Examples](#Examples) section are
 statically rendered locally and reside on Github,

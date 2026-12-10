@@ -1,9 +1,11 @@
 import base64
 import os
 import re
+import shutil
 import tempfile
 import unittest
 import jupyter_kernel_test as jkt
+from jupyter_client.manager import start_new_kernel
 
 
 class M2KernelTests(jkt.KernelTests):
@@ -387,6 +389,95 @@ class M2KernelTests(jkt.KernelTests):
                               data["text/html"])
                 self.assertIn(f'<a href="{url}">', data["text/html"])
                 self.assertEqual(data["text/plain"].strip(), url)
+
+
+class M2KernelConfigTests(unittest.TestCase):
+    "Each test starts its own kernel, configured differently."
+
+    def setUp(self):
+        self.tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmpdir.cleanup)
+        self.env = dict(os.environ, JUPYTER_CONFIG_DIR=self.tmpdir.name)
+        self.env.pop("M2JK_CONFIG", None)
+
+    def write(self, name, text):
+        path = os.path.join(self.tmpdir.name, name)
+        with open(path, "w") as f:
+            f.write(text)
+        return path
+
+    def start(self, **kwargs):
+        # config files are read from the working directory too
+        km, kc = start_new_kernel(kernel_name="m2", env=self.env,
+                                  cwd=self.tmpdir.name, **kwargs)
+        self.addCleanup(km.shutdown_kernel)
+        self.addCleanup(kc.stop_channels)
+        return kc
+
+    def result(self, kc, code="1/2"):
+        output_msgs = []
+        kc.execute_interactive(code, output_hook=output_msgs.append,
+                               timeout=60)
+        results = [msg["content"]["data"] for msg in output_msgs
+                   if msg["msg_type"] == "execute_result"]
+        self.assertEqual(len(results), 1)
+        return results[0]
+
+    def assertMode(self, kc, mode):
+        data = self.result(kc)
+        self.assertRegex(data["text/plain"], r"\bo1 = -")
+        if mode == "standard":
+            self.assertNotIn("text/html", data)
+        elif mode == "texmacs":
+            self.assertIn("<math", data["text/html"])
+        else:
+            self.assertIn("\\frac", data["text/html"])
+
+    def test_default(self):
+        self.assertMode(self.start(), "webapp")
+
+    def test_mode_config_file(self):
+        for mode in ["standard", "texmacs", "WebApp"]:
+            with self.subTest(mode=mode):
+                self.write("m2_kernel_config.py",
+                           f"c.M2Kernel.mode = {mode!r}\n")
+                self.assertMode(self.start(), mode.lower())
+
+    def test_mode_command_line(self):
+        self.assertMode(
+            self.start(extra_arguments=["--M2Kernel.mode=standard"]),
+            "standard")
+
+    def test_bad_mode(self):
+        self.write("m2_kernel_config.py", 'c.M2Kernel.mode = "html"\n')
+        with self.assertRaises(RuntimeError):
+            self.start()
+
+    def test_execpath(self):
+        # a wrapper around M2 that gives its own version
+        m2 = self.write(
+            "M2", "#!/bin/sh\n"
+            'if [ "$1" = --version ]; then echo 9.9; '
+            f'else exec {shutil.which("M2")} "$@"; fi\n')
+        os.chmod(m2, 0o755)
+        self.write("m2_kernel_config.py", f"c.M2Kernel.execpath = {m2!r}\n")
+        kc = self.start()
+        kc.kernel_info()
+        reply = kc.get_shell_msg(timeout=10)
+        self.assertEqual(reply["content"]["language_info"]["version"], "9.9")
+        self.assertMode(kc, "webapp")
+
+    def test_bad_execpath(self):
+        self.write("m2_kernel_config.py",
+                   'c.M2Kernel.execpath = "/nonexistent/M2"\n')
+        with self.assertRaises(RuntimeError):
+            self.start()
+
+    def test_m2jk_config(self):
+        # deprecated, but still read
+        self.env["M2JK_CONFIG"] = self.write(
+            "m2jk.ini", "[magic]\nmode = standard\n")
+        self.assertMode(self.start(), "standard")
 
 if __name__ == "__main__":
     unittest.main()
