@@ -94,6 +94,24 @@ class M2KernelTests(jkt.KernelTests):
         self.assertEqual(len(results), 1)
         self.assertRegex(results[0], r"^o\d+ = 2")
 
+    def test_multiline_statements(self):
+        # statements continued on the next line get M2's continuation
+        # prompt, which mustn't end the cell or show up in its output
+        for mode in ["standard", "webapp", "texmacs"]:
+            with self.subTest(mode=mode):
+                self.execute_helper(code=f"%mode {mode}")
+                _, output_msgs = self.execute_helper(
+                    code="f = x -> (\n    x + 1)\n(f 1,\n f 2)", timeout=60)
+                self.assertEqual([msg["msg_type"] for msg in output_msgs],
+                                 ["display_data", "execute_result"])
+                texts = [msg["content"]["data"]["text/plain"]
+                         for msg in output_msgs]
+                self.assertRegex(texts[0], r"^o\d+ = f\n")
+                self.assertRegex(texts[1], r"^o\d+ = \(2, 3\)\n")
+                for text in texts:
+                    self.assertNotIn("... :", text)
+                    self.assertNotIn("\x19", text)
+
     def test_no_css_without_vector_graphics(self):
         self.assertNotIn("<style>", self.webapp_html_result("1 + 1"))
 
