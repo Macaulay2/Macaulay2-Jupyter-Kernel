@@ -68,6 +68,21 @@ $ jupyter notebook &
 This shoud fire up a browser for you. If not, copy the output URL into one.
 Then select File ⇨ New Notebook ⇨ M2 from the main menu.
 
+## Magics
+
+Besides Macaulay2 code, cells can contain magics, which start with `%`.
+
+- `%help NAME` shows the documentation of `NAME`.
+  So do Shift-Tab after a name and, in JupyterLab, Help ⇨ Show Contextual Help.
+  Unlike in many other Jupyter kernels, where `?NAME` and `NAME?` also show
+  help, here both are run as Macaulay2 code.
+- `%mode MODE` switches the output between `webapp` (HTML with MathJax, the
+  default), `texmacs` (HTML with MathML), and `standard` (plain text, as in a
+  terminal).
+- `%lsmagic` lists the other magics, which come from
+  [metakernel](https://github.com/Calysto/metakernel), and `%help %MAGIC` shows
+  the documentation of one.
+
 <!-- Note that while the notebooks from the [Examples](#Examples) section are
 statically rendered locally and reside on Github,
 they are displayed thru [nbviewer](https://nbviewer.jupyter.org)
