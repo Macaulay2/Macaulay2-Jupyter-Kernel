@@ -329,6 +329,11 @@ class M2Kernel(ProcessMetaKernel):
     def _run(self, code):
         "Run code in M2 and return its output, without sending it."
         output = super().do_execute_direct(code, True)
+        # when the command fails (e.g. it's incomplete), metakernel's reply
+        # has the repr of a traceback object, not a list of lines
+        if isinstance(self.kernel_resp.get('traceback'), str):
+            self.kernel_resp['traceback'] = (
+                self.kernel_resp['evalue'].split("\n"))
         # M2 runs in a pty, which turns each "\n" into "\r\n"
         return repr(output).replace("\r\n", "\n") if output else ""
 
