@@ -183,13 +183,16 @@ class M2KernelTests(jkt.KernelTests):
         self.assertIn("input was incomplete", reply["content"]["evalue"])
 
     def test_incomplete_input(self):
-        # an error whose reply follows the spec (execute_helper checks it),
-        # after which M2 is back at its prompt
-        reply, _ = self.execute_helper(code="1 +")
+        # an error output, not stderr, and a reply that follows the spec
+        # (execute_helper checks it), after which M2 is back at its prompt
+        reply, output_msgs = self.execute_helper(code="1 +")
         self.assertEqual(reply["content"]["status"], "error")
-        self.assertEqual(reply["content"]["traceback"],
-                         ["Continuation prompt found - input was incomplete:",
-                          "1 +"])
+        self.assertEqual([msg["msg_type"] for msg in output_msgs], ["error"])
+        error = output_msgs[0]["content"]
+        self.assertEqual(error["ename"], "error")
+        self.assertEqual(error["evalue"], "input was incomplete")
+        self.assertEqual(error["traceback"], ["input was incomplete:", "1 +"])
+        self.assertEqual(reply["content"], {**reply["content"], **error})
         self.assertRegex(self.result("2")["text/plain"], r"\Ao\d+ = 2\Z")
 
     def test_mode_magic_arguments(self):
