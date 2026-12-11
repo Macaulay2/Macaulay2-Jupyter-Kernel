@@ -29,5 +29,9 @@ Homepage = "https://github.com/Macaulay2/Macaulay2-Jupyter-Kernel"
 [project.optional-dependencies]
 test = ["jupyter-kernel-test"]
 
+[project.entry-points."jupyter_lsp_spec_v1"]
+M2-language-server = "m2_kernel.lsp_spec:m2_language_server"
+m2-ls = "m2_kernel.lsp_spec:m2_ls"
+
 [tool.setuptools.packages.find]
 include = ["m2_kernel*"]

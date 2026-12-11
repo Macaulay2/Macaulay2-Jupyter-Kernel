@@ -116,6 +116,45 @@ This isn't a problem when using the default display mode.
 On the other hand, client-side syntax highlighting, such as in the screenshots,
 is missing entirely. -->
 
+## Language server
+
+With [jupyterlab-lsp](https://github.com/jupyter-lsp/jupyterlab-lsp),
+JupyterLab offers completion, documentation on hover, and jumps to definitions
+for Macaulay2 code, using one of two language servers:
+
+- `M2-language-server`, which comes with Macaulay2 1.26.06 or later.
+- [m2-ls](https://github.com/AlexanderGolys/m2-ls), a separate server, which
+  also reports syntax errors. Install it with `cargo install m2-ls`.
+
+Install jupyterlab-lsp with
+
+```bash
+$ pip3 install jupyterlab-lsp
+```
+
+and restart Jupyter. M2JK registers both servers with jupyter-lsp, so no other
+setup is needed. The servers are looked for on the `PATH` of the Jupyter
+server, and m2-ls also in Cargo's `bin` directory (by default `~/.cargo/bin`).
+
+If both servers are installed, `M2-language-server` is used. To use m2-ls
+instead, give it a priority above 50 (the default) under Language Servers in
+Settings ⇨ Settings Editor.
+
+Jumping to a definition in Macaulay2's own packages opens the file only if it
+is under the directory Jupyter was started in. To reach the rest of the
+filesystem, follow jupyterlab-lsp's
+[instructions](https://github.com/jupyter-lsp/jupyterlab-lsp#installation):
+create a symlink to `/` named `.lsp_symlink` in that directory and let Jupyter
+open hidden files:
+
+```bash
+$ ln -s / .lsp_symlink
+$ jupyter lab --ContentsManager.allow_hidden=True
+```
+
+Note that this lets anyone with access to the Jupyter server browse the whole
+filesystem.
+
 ## License
 
 This software is not part of Macaulay2 and is released under the MIT License.
