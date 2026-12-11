@@ -30,6 +30,21 @@ class M2Text:
     def __repr__(self):
         return self._text
 
+class M2REPLWrapper(REPLWrapper):
+    """REPLWrapper that records incomplete input in incomplete, rather than
+    raising an error that metakernel would write to stderr."""
+    incomplete = None
+
+    def run_command(self, command, *args, **kwargs):
+        self.incomplete = None
+        try:
+            return super().run_command(command, *args, **kwargs)
+        except ValueError as e:
+            if not str(e).startswith("Continuation prompt found"):
+                raise
+            self.incomplete = command
+            return ""
+
 class M2Kernel(ProcessMetaKernel):
     implementation = "macaulay2_jupyter_kernel"
     implementation_version = __version__
@@ -111,7 +126,7 @@ class M2Kernel(ProcessMetaKernel):
         self.register_magics(M2HelpMagic)
 
     def makeWrapper(self):
-        wrapper = REPLWrapper(
+        wrapper = M2REPLWrapper(
             f"{self.execpath} --no-readline -e '{self.init_cmd}'",
             # see the prompts in JupyterKernel.m2
             r"i+\d+ : \x19",
@@ -238,10 +253,14 @@ class M2Kernel(ProcessMetaKernel):
         if m.group('kind') == 'warning':
             self.Error(m.group(0))
             return
+        self._send_error(m.group('message'), m.group(0).split("\n"))
+
+    def _send_error(self, evalue, traceback):
+        "Send an error output, which fails the cell."
         content = {
             'ename': 'error',
-            'evalue': m.group('message'),
-            'traceback': m.group(0).split("\n"),
+            'evalue': evalue,
+            'traceback': traceback,
         }
         self.send_response(self.iopub_socket, 'error', content)
         # the reply reports the cell's first error, as M2 runs the lines
@@ -338,8 +357,12 @@ class M2Kernel(ProcessMetaKernel):
     def _run(self, code):
         "Run code in M2 and return its output, without sending it."
         output = super().do_execute_direct(code, True)
-        # when the command fails (e.g. it's incomplete), metakernel's reply
-        # has the repr of a traceback object, not a list of lines
+        if self.wrapper.incomplete is not None:
+            self._send_error(
+                "input was incomplete",
+                ["input was incomplete:"] + self.wrapper.incomplete.split("\n"))
+        # when the command fails (e.g. M2 exits), metakernel's reply has the
+        # repr of a traceback object, not a list of lines
         if isinstance(self.kernel_resp.get('traceback'), str):
             self.kernel_resp['traceback'] = (
                 self.kernel_resp['evalue'].split("\n"))
