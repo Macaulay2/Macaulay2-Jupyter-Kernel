@@ -11,6 +11,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           cache: pip
+          python-version: '3.x'
       - name: Install Macaulay2
         run: sudo apt-get install -y macaulay2 --no-install-recommends
       - name: Test JupyterKernel package
