@@ -57,6 +57,10 @@ $ docker run -p 10000:8888 ghcr.io/macaulay2/m2jk &
 Then visit `http://localhost:10000/?token=...`, using the token from the URL
 printed by Jupyter.
 
+The image includes jupyterlab-lsp with `M2-language-server`, set up as
+described in [Language server](#language-server), including the
+`.lsp_symlink`.
+
 ## Running the notebook
 
 Once the installation is complete, you need to start (or restart) Jupyter by
