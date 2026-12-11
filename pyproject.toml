@@ -7,7 +7,6 @@ name = "macaulay2-jupyter-kernel"
 version = "0.8.3"
 dependencies = [
 	     "jupyterlab-macaulay2",
-	     "jupyterlab_linewrapcellouput",
 	     "metakernel",
 	     "pydot",
 	     ]
