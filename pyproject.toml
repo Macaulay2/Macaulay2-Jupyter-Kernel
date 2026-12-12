@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "macaulay2-jupyter-kernel"
-version = "0.8.3"
+version = "0.9.0"
 dependencies = [
 	     "jupyterlab-macaulay2",
 	     "metakernel",
