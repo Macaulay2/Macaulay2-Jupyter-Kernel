@@ -76,7 +76,9 @@ Then select File ⇨ New Notebook ⇨ M2 from the main menu.
 
 Besides Macaulay2 code, cells can contain magics, which start with `%`.
 
-- `%help NAME` shows the documentation of `NAME`.
+- `%help NAME` shows the type and value of `NAME`, with its length if it's a
+  list or string, its location if it's a function or symbol (or, for a method
+  function, the location of each method), and its documentation if it has any.
   So do Shift-Tab after a name and, in JupyterLab, Help ⇨ Show Contextual Help.
   Unlike in many other Jupyter kernels, where `?NAME` and `NAME?` also show
   help, here both are run as Macaulay2 code.

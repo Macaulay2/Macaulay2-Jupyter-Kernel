@@ -494,9 +494,9 @@ class M2Kernel(ProcessMetaKernel):
     def get_usage(self):
         "Shown by %help on its own."
         return (
-            "%help NAME shows the documentation of NAME, as does Shift-Tab in\n"
-            "a notebook. %help %MAGIC shows the documentation of a magic,\n"
-            "and %lsmagic lists them.")
+            "%help NAME shows the type, value, and documentation of NAME, as\n"
+            "does Shift-Tab in a notebook. %help %MAGIC shows the\n"
+            "documentation of a magic, and %lsmagic lists them.")
 
     def get_kernel_help_on(self, info, level=0, none_on_fail=False):
         """Help on a name for %help and the inspector: its help page, as HTML
