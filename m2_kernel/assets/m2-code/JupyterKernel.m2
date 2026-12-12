@@ -7,6 +7,7 @@ importFrom(Core, {
 	"InputPrompt",
 	"InputContinuationPrompt",
 	"isMissingDoc",
+	"nonnull",
 	"toURL"
 	})
 
@@ -93,12 +94,32 @@ changeJupyterMode = mode -> (
     jupyterMode = mode;
     new JupyterHidden)
 
+-- facts about the value of a global symbol, like IPython's inspector, ending
+-- with its help page if it's documented
+jupyterInspect = s -> (
+    x := value getGlobalSymbol s;
+    loc := if instance(x, Function) and #methods x > 0
+    then DL nonnull splice apply(toList methods x, k -> (
+	    p := locate k;
+	    if p =!= null then (DT toString k, DD p)))
+    else if instance(x, Function) or instance(x, Symbol) or instance(x, Package)
+    then locate x;
+    DL nonnull splice {
+	DT "Type", DD class x,
+	DT "Value", DD expression x,
+	if instance(x, VisibleList) or instance(x, String) then (
+	    DT "Length", DD toString(#x)),
+	if loc =!= null then (DT "Location", DD loc),
+	if not isMissingDoc makeDocumentTag s then (
+	    DT "Documentation", DD help s)})
+
 -- help on a name for %help and the inspector, as its HTML between tags and
--- then its text, or nothing if it isn't documented
+-- then its text, or nothing if it isn't a global symbol or documented
 jupyterHelpTag = "\x1d"
 jupyterHelp = s -> (
-    if not isMissingDoc makeDocumentTag s then (
-	h := help s;
+    h := if isGlobalSymbol s then jupyterInspect s
+    else if not isMissingDoc makeDocumentTag s then help s;
+    if h =!= null then (
 	<< jupyterHelpTag << html h << jupyterHelpTag;
 	emitText net h;
 	<< flush);
@@ -218,6 +239,42 @@ TEST ///
 assert match(regexQuote(
 	"href=\"https://www.macaulay2.com/doc/Macaulay2/share/doc/Macaulay2/Macaulay2Doc/html/_ideal.html\""),
     html help "ideal")
+///
+
+TEST ///
+-- the inspector's entries for a name, by title
+debug JupyterKernel
+fields = l -> hashTable apply(pack(2, toList l),
+    p -> (p#0#0, p#1#0))
+R = QQ[x,y]
+F = fields jupyterInspect "R"
+assert Equation(sort keys F, {"Type", "Value"})
+assert(F#"Type" === PolynomialRing)
+-- lists and strings have a length
+L = {1, 2, 3}
+F = fields jupyterInspect "L"
+assert Equation(sort keys F, {"Length", "Type", "Value"})
+assert Equation(toString F#"Value", "{1, 2, 3}")
+assert Equation(F#"Length", "3")
+S = "abcd"
+assert Equation((fields jupyterInspect "S")#"Length", "4")
+-- functions and symbols have a location
+f = z -> z + 1
+F = fields jupyterInspect "f"
+assert Equation(sort keys F, {"Location", "Type", "Value"})
+assert instance(F#"Location", FilePosition)
+jupyterTestSymbol
+F = fields jupyterInspect "jupyterTestSymbol"
+assert(F#"Type" === Symbol)
+assert instance(F#"Location", FilePosition)
+-- method functions have the locations of their methods, by key, and names
+-- with documentation end with it
+F = fields jupyterInspect "ideal"
+assert Equation(sort keys F, {"Documentation", "Location", "Type", "Value"})
+loc = fields F#"Location"
+assert instance(loc#(toString(ideal, Matrix)), FilePosition)
+assert all(values loc, p -> instance(p, FilePosition))
+assert match("ideal -- make an ideal", toString net F#"Documentation")
 ///
 
 TEST ///

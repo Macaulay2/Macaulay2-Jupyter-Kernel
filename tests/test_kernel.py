@@ -48,6 +48,10 @@ class M2KernelTests(jkt.KernelTests):
         self.execute_helper(code="%mode webapp")
         return self.result(code)["text/html"]
 
+    def help_titles(self, text):
+        "The titles of the entries in the text of help on a name."
+        return re.findall(r"(?m)^\S.*$", text)
+
     def test_vector_graphics_css(self):
         html = self.webapp_html_result(
             'needsPackage "VectorGraphics"; Circle{[0,0],1}')
@@ -136,18 +140,23 @@ class M2KernelTests(jkt.KernelTests):
                     f"o{n + 3} = {{33, 22, 11}}")
 
     def test_help(self):
-        # the help page, as HTML with links to the website and as text
+        # facts about the value, ending with the help page, as HTML with
+        # links to the website and as text
         for code in ["%help ideal", "%%help ideal"]:
             with self.subTest(code=code):
                 reply, output_msgs = self.execute_helper(code=code, timeout=60)
                 self.assertEqual(output_msgs, [])
                 data = reply["content"]["payload"][0]["data"]
+                self.assertTrue(data["text/html"].lstrip().startswith(
+                    "<dl>\n  <dt>Type</dt>"))
                 self.assertIn("<h1>ideal -- make an ideal</h1>",
                               data["text/html"])
                 self.assertIn('href="https://www.macaulay2.com/doc/Macaulay2/',
                               data["text/html"])
-                self.assertTrue(data["text/plain"].startswith(
-                    "ideal -- make an ideal\n"))
+                self.assertEqual(self.help_titles(data["text/plain"]),
+                                 ["Type", "Value", "Location", "Documentation"])
+                self.assertIn("\nDocumentation\n    ideal -- make an ideal\n",
+                              data["text/plain"])
                 self.assertNotRegex(data["text/plain"], r"(?m) $")
         # and in the inspector
         msg_id = self.kc.inspect("ideal")
@@ -171,6 +180,29 @@ class M2KernelTests(jkt.KernelTests):
         reply, _ = self.execute_helper(code="%help")
         self.assertIn("%help NAME",
                       reply["content"]["payload"][0]["data"]["text/plain"])
+
+    def test_help_on_values(self):
+        # the type and value of the user's own names, without documentation,
+        # the same in %help and the inspector
+        self.execute_helper(
+            code='R = QQ[x,y]; L = {1, 2, 3}; f = z -> z + 1; w', timeout=60)
+        for name, titles in [("R", ["Type", "Value"]),
+                             ("L", ["Type", "Value", "Length"]),
+                             ("f", ["Type", "Value", "Location"]),
+                             ("w", ["Type", "Value", "Location"])]:
+            with self.subTest(name=name):
+                reply, _ = self.execute_helper(code=f"%help {name}")
+                data = reply["content"]["payload"][0]["data"]
+                self.assertEqual(self.help_titles(data["text/plain"]), titles)
+                self.assertIn("<dt>Type</dt>", data["text/html"])
+                self.kc.inspect(name)
+                reply = self.get_non_kernel_info_reply(timeout=60)
+                self.assertEqual(reply["content"]["data"], data)
+                self.flush_channels()
+        # documented names that aren't symbols yet still get their help
+        reply, _ = self.execute_helper(code="%help Schubert2", timeout=60)
+        self.assertTrue(reply["content"]["payload"][0]["data"][
+            "text/plain"].startswith("Schubert2 -- "))
 
     def test_question_marks_are_m2(self):
         # ?x and ??x are M2 code, not help
