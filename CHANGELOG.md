@@ -1,3 +1,84 @@
+## [0.9.0]
+
+- Release date: 2026-12-12
+
+### Added
+
+- `%help NAME`, Shift-Tab, and JupyterLab's contextual help now show the type
+  and value of `NAME`, its length if it's a list or string, the location of
+  its code if it's a function, symbol, or package (for a method function, the
+  location of each method), and its help page if it's documented.  Previously
+  they said that no help was available.
+- The executable and the starting mode can now be set as `M2Kernel.execpath`
+  and `M2Kernel.mode` in `m2_kernel_config.py` or on the kernel's command
+  line.  Setting them in a file named by the `M2JK_CONFIG` environment
+  variable still works but is deprecated.
+- Register `M2-language-server` and m2-ls with jupyter-lsp, so that
+  jupyterlab-lsp can use either one for Macaulay2 code.
+
+### Changed
+
+- `?x`, `??x`, and `x?` are now sent to Macaulay2 rather than taken for help
+  requests, since they are Macaulay2 code.  Use `%help` instead.
+- Macaulay2's errors are now error outputs, so a cell with an error fails and
+  stops "Run All".  Warnings go to stderr.  Incomplete input such as `1 +` is
+  also an error output.
+- `show` sends local files as their own outputs rather than copying them to a
+  `show_files` directory, so it works when the kernel's directory isn't
+  writable (e.g., in VS Code).  It no longer needs `xdg-mime`, `mimetype`, or
+  `file`.
+- `viewHelp` shows the help page in the notebook rather than opening local
+  files.
+- Output uses Macaulay2's own syntax highlighting classes rather than
+  highlight.js ones.
+
+### Fixed
+
+- Links in `locate` output now go to the Macaulay2 sources on GitHub at the
+  running release, with line numbers.
+- `show` opens web URLs again, in every mode, with a link to the URL.  Shown
+  images get alt text, which avoids an error.
+- `show` prints VectorGraphics pictures, so they keep their default style.
+- Output that looks like a prompt (e.g., `i1 : ` in an example in a help page)
+  no longer cuts a cell's output short.
+- Help pages whose examples have to be run no longer come out garbled.
+- Standard mode keeps superscripts (e.g., the exponents of free modules) with
+  their outputs, and sends text printed after an output separately.
+- Texmacs mode prints hypertext, such as help pages, as HTML with Macaulay2
+  versions before 1.26.05.
+- Remove carriage returns from plain text output, and don't send `None` as
+  output.
+- Fix the `JupyterKernel` package so that its code isn't skipped if it's
+  installed.
+
+### Packaging
+
+- Drop the jupyterlab_linewrapcellouput dependency, which doesn't work with
+  JupyterLab 4.
+- Publish to PyPI from a workflow when a release is published.
+- Fix setuptools and CI warnings, and add a `.gitignore`.
+
+### Documentation
+
+- Document the magics and the language servers in the README.
+- Update the demo notebooks for Macaulay2 1.26.11.
+
+### Docker
+
+- The Docker image is now published as `ghcr.io/macaulay2/m2jk` for amd64 and
+  arm64, built on the current Jupyter Docker Stacks image from quay.io, with
+  jupyterlab-lsp.  It uses the Docker Stacks' port, 8888, rather than 8890.
+- Build the Docker image from the repository's own code, from a workflow, when
+  a release is published.
+
+### Tests
+
+- Add tests to the `JupyterKernel` package, which runs in Macaulay2 alongside
+  the kernel, and run them in CI.
+- Enable four previously-skipped `jupyter_kernel_test` tests, and add tests
+  for showing files, errors, statements continued over several lines, `%mode`,
+  and the new settings.
+
 ## [0.8.3]
 
 - Release date: 2026-12-01
